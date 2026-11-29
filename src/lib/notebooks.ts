@@ -2,6 +2,7 @@ export const GITHUB_REPO =
   process.env.NEXT_PUBLIC_GITHUB_REPO ?? "alchemicduncan/robotics-concepts-dev";
 export const GITHUB_BRANCH =
   process.env.NEXT_PUBLIC_GITHUB_BRANCH ?? "main";
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export interface NotebookLinks {
   molabWasmUrl: string;
@@ -20,8 +21,8 @@ export function getNotebookLinks(
     molabWasmUrl: `https://molab.marimo.io/github/${GITHUB_REPO}/blob/${GITHUB_BRANCH}/${pyPath}/wasm`,
     molabCloudUrl: `https://molab.marimo.io/github/${GITHUB_REPO}/blob/${GITHUB_BRANCH}/${pyPath}`,
     colabUrl: `https://colab.research.google.com/github/${GITHUB_REPO}/blob/${GITHUB_BRANCH}/${ipynbPath}`,
-    downloadPyUrl: `/downloads/${pyPath}`,
-    downloadIpynbUrl: `/downloads/${ipynbPath}`,
+    downloadPyUrl: `${BASE_PATH}/downloads/${pyPath}`,
+    downloadIpynbUrl: `${BASE_PATH}/downloads/${ipynbPath}`,
     localCommand: `uvx marimo edit --sandbox ${pyPath}`,
   };
 }
