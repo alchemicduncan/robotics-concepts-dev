@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -17,6 +18,11 @@ import {
 import { KinematicsFrameSandbox } from "@/components/KinematicsFrameSandbox";
 import { RuntimeBadge } from "@/components/RuntimeBadge";
 import { CourseProgressBar } from "@/components/CourseProgressBar";
+import { markdownAlternates } from "@/lib/site";
+
+export const metadata: Metadata = {
+  alternates: markdownAlternates("/index.md"),
+};
 
 const RUNTIMES_ORDER: SandboxRuntime[] = [
   "native-canvas",

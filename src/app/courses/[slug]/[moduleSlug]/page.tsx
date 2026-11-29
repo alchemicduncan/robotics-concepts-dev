@@ -21,6 +21,7 @@ import { SidebarModuleList } from "@/components/SidebarModuleList";
 import { ModuleCompletionBar } from "@/components/ModuleCompletionBar";
 import { QuickCheckCard } from "@/components/QuickCheckCard";
 import { CompanionNotebookCard } from "@/components/CompanionNotebookCard";
+import { absoluteUrl, markdownAlternates, withBasePath } from "@/lib/site";
 
 export function generateStaticParams() {
   return COURSES.flatMap((course) =>
@@ -42,6 +43,9 @@ export async function generateMetadata({
   return {
     title: `${found.course.number}.${found.module.number} ${found.module.title}`,
     description: found.module.summary,
+    alternates: markdownAlternates(
+      `/courses/${found.course.slug}/${found.module.slug}.md`
+    ),
   };
 }
 
@@ -77,9 +81,28 @@ async function ModuleLessonContent({
     ? getSandboxById(mod.linkedSandboxId)
     : undefined;
   const lesson = getLessonByModuleId(mod.id);
+  const mdHref = withBasePath(`/courses/${course.slug}/${mod.slug}.md`);
+
+  const moduleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "LearningResource",
+    name: `${course.number}.${mod.number} ${mod.title}`,
+    description: mod.summary,
+    url: absoluteUrl(`/courses/${course.slug}/${mod.slug}/`),
+    isPartOf: {
+      "@type": "Course",
+      name: `Course ${course.number}: ${course.title}`,
+      url: absoluteUrl(`/courses/${course.slug}/`),
+    },
+    keywords: mod.keyConcepts,
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(moduleJsonLd) }}
+      />
       {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -138,15 +161,24 @@ async function ModuleLessonContent({
                   {lesson ? ` · ${lesson.readTime.toUpperCase()}` : " · LESSON SCAFFOLD"}
                 </span>
               </div>
-              {mod.companionNotebook && (
+              <div className="flex flex-wrap items-center gap-2">
                 <a
-                  href="#companion-notebook"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+                  href={mdHref}
+                  type="text/markdown"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
                 >
-                  <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Jump to Python notebook ↓</span>
+                  View .md
                 </a>
-              )}
+                {mod.companionNotebook && (
+                  <a
+                    href="#companion-notebook"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+                  >
+                    <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Jump to Python notebook ↓</span>
+                  </a>
+                )}
+              </div>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-3xl">
               {mod.title}

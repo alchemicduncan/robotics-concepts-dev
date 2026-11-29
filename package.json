@@ -4,10 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run agent-assets:generate",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "notebooks:sync": "node scripts/sync-notebooks.mjs"
+    "notebooks:sync": "node scripts/sync-notebooks.mjs",
+    "agent-assets:generate": "node scripts/generate-agent-assets.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.82.0",

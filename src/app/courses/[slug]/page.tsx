@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, FileCode2, Sparkles } from "lucide-react";
 import { COURSES, getCourseBySlug } from "@/data/curriculum";
 import { SandboxHost } from "@/components/SandboxHost";
 import { CourseProgressBar } from "@/components/CourseProgressBar";
+import { absoluteUrl, markdownAlternates } from "@/lib/site";
 
 export function generateStaticParams() {
   return COURSES.map((course) => ({ slug: course.slug }));
@@ -22,6 +23,7 @@ export async function generateMetadata({
   return {
     title: `Course ${course.number}: ${course.shortTitle}`,
     description: course.coreFocus,
+    alternates: markdownAlternates(`/courses/${course.slug}.md`),
   };
 }
 
@@ -55,8 +57,30 @@ async function CourseDetailContent({
   const prevCourse = COURSES.find((c) => c.number === course.number - 1);
   const nextCourse = COURSES.find((c) => c.number === course.number + 1);
 
+  const courseJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Course",
+    name: `Course ${course.number}: ${course.title}`,
+    description: course.coreFocus,
+    url: absoluteUrl(`/courses/${course.slug}/`),
+    provider: {
+      "@type": "Organization",
+      name: "Robotics Concepts",
+    },
+    hasPart: course.modules.map((m) => ({
+      "@type": "LearningResource",
+      name: `${course.number}.${m.number} ${m.title}`,
+      description: m.summary,
+      url: absoluteUrl(`/courses/${course.slug}/${m.slug}/`),
+    })),
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(courseJsonLd) }}
+      />
       <Link
         href="/courses"
         className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"

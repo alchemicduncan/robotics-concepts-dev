@@ -4,10 +4,12 @@ import { ArrowRight } from "lucide-react";
 import { COURSES, TOTAL_MODULES, TOTAL_SANDBOXES } from "@/data/curriculum";
 import { RuntimeBadge } from "@/components/RuntimeBadge";
 import { CourseProgressBar } from "@/components/CourseProgressBar";
+import { markdownAlternates } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Curriculum",
   description: `All ${COURSES.length} foundational courses, ${TOTAL_MODULES} modules, and ${TOTAL_SANDBOXES} interactive sandboxes for Robotics Concepts.`,
+  alternates: markdownAlternates("/courses.md"),
 };
 
 export default function CoursesIndexPage() {
