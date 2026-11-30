@@ -1,10 +1,7 @@
 export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.GITHUB_PAGES === "true"
-    ? "https://alchemicduncan.github.io/robotics-concepts-dev"
-    : "https://roboticsconcepts.dev")
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://roboticsconcepts.dev"
 ).replace(/\/+$/, "");
 
 export function withBasePath(routePath: string): string {
