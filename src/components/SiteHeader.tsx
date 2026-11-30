@@ -10,7 +10,6 @@ const NAV_LINKS = [
   { href: "/", label: "Overview" },
   { href: "/courses", label: "Curriculum" },
   { href: "/sandboxes", label: "Sandboxes" },
-  { href: "/profile", label: "Profile" },
 ];
 
 export function SiteHeader() {

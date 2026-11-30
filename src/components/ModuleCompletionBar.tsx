@@ -46,8 +46,8 @@ export function ModuleCompletionBar({
           {completed ? "Module completed" : "Wrap up this module"}
         </p>
         <p className="text-xs text-[var(--ink-secondary)]">
-          Saved automatically in your browser profile so you can pick up right
-          where you left off.
+          Saved automatically in your browser so you can pick up right where you
+          left off.
         </p>
       </div>
 
