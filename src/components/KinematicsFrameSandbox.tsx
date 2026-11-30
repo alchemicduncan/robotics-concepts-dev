@@ -1,13 +1,28 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { RotateCcw, Shuffle } from "lucide-react";
 
 type ViewFrame = "world" | "base" | "tool";
 
 const DEG_TO_RAD = Math.PI / 180;
+const RAD_TO_DEG = 180 / Math.PI;
+
+const POV_CAPTIONS: Record<ViewFrame, string> = {
+  world:
+    "Room Camera (World Frame): Grid is bolted to the room floor; robot shoulder sits at (0.35, 0.25) m.",
+  base:
+    "Shoulder Camera (Base Frame): Origin (0, 0) is bolted to the robot's shoulder.",
+  tool:
+    "Eye-in-Hand Camera (Tool Frame): Bolted to the gripper! The gripper stays dead-center while the room spins around it.",
+};
 
 export function KinematicsFrameSandbox({ compact = false }: { compact?: boolean }) {
+  const uid = useId();
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const theta1InputRef = useRef<HTMLInputElement | null>(null);
+  const [draggingCanvas, setDraggingCanvas] = useState(false);
+
   const [threeLink, setThreeLink] = useState(false);
   const [theta1, setTheta1] = useState(34);
   const [theta2, setTheta2] = useState(-48);
@@ -108,6 +123,59 @@ export function KinematicsFrameSandbox({ compact = false }: { compact?: boolean 
     return `translate(${cx}, ${cy}) rotate(${kinematics.phiDeg}) translate(${-tx}, ${-ty})`;
   }, [pov, kinematics, scale]);
 
+  const updatePoseFromPointer = (clientX: number, clientY: number) => {
+    if (pov === "tool") {
+      theta1InputRef.current?.focus();
+      return;
+    }
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const vx = ((clientX - rect.left) / rect.width) * 420;
+    const vy = ((clientY - rect.top) / rect.height) * 340;
+
+    let rx = 0;
+    let ry = 0;
+    if (pov === "world") {
+      const wx = (vx - cx) / scale;
+      const wy = (cy - vy) / scale;
+      rx = wx - kinematics.baseOffset.x;
+      ry = wy - kinematics.baseOffset.y;
+    } else {
+      rx = (vx - cx) / scale;
+      ry = (cy - vy) / scale;
+    }
+
+    const r3 = theta3 * DEG_TO_RAD;
+    const effX = threeLink ? link2 + link3 * Math.cos(r3) : link2;
+    const effY = threeLink ? link3 * Math.sin(r3) : 0;
+    const effLen = Math.max(0.05, Math.hypot(effX, effY));
+    const alpha = Math.atan2(effY, effX);
+
+    const maxR = link1 + effLen - 1e-4;
+    const minR = Math.abs(link1 - effLen) + 1e-4;
+    const r = Math.max(minR, Math.min(maxR, Math.hypot(rx, ry) || minR));
+    const cosBeta = Math.max(
+      -1,
+      Math.min(1, (r * r - link1 * link1 - effLen * effLen) / (2 * link1 * effLen))
+    );
+    const branchSign = theta2 > 0 ? 1 : -1;
+    const beta = branchSign * Math.acos(cosBeta);
+    const t2Rad = beta - alpha;
+    const t1Rad =
+      Math.atan2(ry, rx) -
+      Math.atan2(effLen * Math.sin(beta), link1 + effLen * Math.cos(beta));
+
+    let nextT1 = Math.round(t1Rad * RAD_TO_DEG);
+    nextT1 = (((nextT1 + 540) % 360) - 180);
+    let nextT2 = Math.round(t2Rad * RAD_TO_DEG);
+    nextT2 = (((nextT2 + 540) % 360) - 180);
+    nextT2 = Math.max(-165, Math.min(165, nextT2));
+
+    setTheta1(nextT1);
+    setTheta2(nextT2);
+  };
+
   const toSvg = (pt: { x: number; y: number }) => ({
     x: pt.x * scale,
     y: -pt.y * scale,
@@ -127,7 +195,7 @@ export function KinematicsFrameSandbox({ compact = false }: { compact?: boolean 
         <div className="flex flex-wrap items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
           <span className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
-            Interactive Sandbox · {threeLink ? "3-Link" : "2-Link"} Planar FK &amp; Frame Switcher
+            {threeLink ? "3-Link" : "2-Link"} Forward Kinematics: Joint Angles → Gripper Pose
           </span>
           <div
             role="group"
@@ -167,7 +235,7 @@ export function KinematicsFrameSandbox({ compact = false }: { compact?: boolean 
             className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
           >
             <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-            Pose
+            Random Pose
           </button>
           <button
             type="button"
@@ -186,51 +254,86 @@ export function KinematicsFrameSandbox({ compact = false }: { compact?: boolean 
         } divide-y lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]`}
       >
         {/* Interactive SVG Viewport */}
-        <div className="relative bg-engineering-grid p-3 lg:col-span-7 flex flex-col justify-between">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-            <div
-              role="group"
-              aria-label="Point of view coordinate frame"
-              className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
-            >
-              {(
-                [
-                  { id: "world", label: "World Frame" },
-                  { id: "base", label: "Base Frame" },
-                  { id: "tool", label: "Tool Frame" },
-                ] as const
-              ).map((option) => (
+        <div className="relative bg-engineering-grid p-3 lg:col-span-7 flex flex-col justify-between gap-1.5">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                role="group"
+                aria-label="Point of view coordinate frame"
+                className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
+              >
+                {(
+                  [
+                    { id: "world", label: "World Frame" },
+                    { id: "base", label: "Base Frame" },
+                    { id: "tool", label: "Tool Frame" },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setPov(option.id)}
+                    aria-pressed={pov === option.id}
+                    className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                      pov === option.id
+                        ? "bg-[var(--brand-accent)] text-white"
+                        : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 text-[11px] font-mono text-[var(--ink-muted)]">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-[var(--axis-x)]" aria-hidden="true" />X
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-[var(--axis-y)]" aria-hidden="true" />Y
+                </span>
                 <button
-                  key={option.id}
                   type="button"
-                  onClick={() => setPov(option.id)}
-                  aria-pressed={pov === option.id}
-                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                    pov === option.id
-                      ? "bg-[var(--brand-accent)] text-white"
-                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                  }`}
+                  onClick={() => theta1InputRef.current?.focus()}
+                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-sans text-[11px] font-medium text-[var(--brand-accent)] hover:border-[var(--brand-accent)]"
                 >
-                  {option.label}
+                  Adjust Joint Sliders →
                 </button>
-              ))}
+              </div>
             </div>
 
-            <div className="flex items-center gap-3 text-[11px] font-mono text-[var(--ink-muted)]">
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[var(--axis-x)]" />X
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[var(--axis-y)]" />Y
-              </span>
-            </div>
+            <p className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)]/90 px-2.5 py-1.5 text-xs text-[var(--ink-secondary)]">
+              {POV_CAPTIONS[pov]}
+            </p>
           </div>
 
           <svg
+            ref={svgRef}
             viewBox="0 0 420 340"
-            className="h-[290px] w-full select-none sm:h-[320px]"
+            className={`h-[275px] w-full select-none sm:h-[305px] ${
+              pov === "tool" ? "cursor-pointer" : "touch-none cursor-crosshair"
+            }`}
             role="img"
-            aria-label={`${threeLink ? "3-link" : "2-link"} planar robot arm viewed from ${pov} frame`}
+            aria-label={`${threeLink ? "3-link" : "2-link"} planar robot arm viewed from ${pov} frame. ${
+              pov === "tool"
+                ? "Use the joint angle sliders to move the arm."
+                : "Click or drag on the canvas or adjust joint sliders to move the arm."
+            }`}
+            onPointerDown={(e) => {
+              if (pov === "tool") {
+                theta1InputRef.current?.focus();
+                return;
+              }
+              setDraggingCanvas(true);
+              e.currentTarget.setPointerCapture(e.pointerId);
+              updatePoseFromPointer(e.clientX, e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (draggingCanvas && pov !== "tool") {
+                updatePoseFromPointer(e.clientX, e.clientY);
+              }
+            }}
+            onPointerUp={() => setDraggingCanvas(false)}
           >
             <g transform={cameraTransform}>
               {/* World grid lines */}
@@ -261,7 +364,7 @@ export function KinematicsFrameSandbox({ compact = false }: { compact?: boolean 
                 <line x1={0} y1={0} x2={0} y2={-34} stroke="var(--axis-y)" strokeWidth={2} />
                 <circle cx={0} cy={0} r={3} fill="var(--ink-muted)" />
                 <text x={6} y={14} fontSize={10} fill="var(--ink-muted)" className="font-mono">
-                  W(0,0)
+                  Room (0,0)
                 </text>
               </g>
 
@@ -426,12 +529,20 @@ export function KinematicsFrameSandbox({ compact = false }: { compact?: boolean 
           </svg>
 
           <p className="text-xs text-[var(--ink-muted)]">
-            Try switching to <strong className="text-[var(--ink-primary)]">Tool Frame</strong>{" "}
-            and dragging <span className="font-mono">θ₁</span>, or toggle{" "}
-            <strong className="text-[var(--ink-primary)]">Triangle projections</strong>{" "}
-            to see how each link contributes{" "}
-            <span className="font-mono">L·cos</span> and{" "}
-            <span className="font-mono">L·sin</span>.
+            {pov === "tool" ? (
+              <>
+                Drag <strong className="text-[var(--ink-primary)]">Shoulder Angle (θ₁)</strong>{" "}
+                while in <strong className="text-[var(--ink-primary)]">Tool Frame</strong> to watch the room orbit the gripper!
+              </>
+            ) : (
+              <>
+                Click/drag in the room or move the{" "}
+                <strong className="text-[var(--ink-primary)]">Joint Sliders</strong>, and toggle{" "}
+                <strong className="text-[var(--ink-primary)]">Trig right-triangles (cos/sin)</strong>{" "}
+                to see each link&apos;s <span className="font-mono">L·cos</span> and{" "}
+                <span className="font-mono">L·sin</span> steps.
+              </>
+            )}
           </p>
         </div>
 
@@ -440,83 +551,167 @@ export function KinematicsFrameSandbox({ compact = false }: { compact?: boolean 
           <div className="space-y-3.5">
             <div>
               <div className="mb-1 flex items-center justify-between text-xs">
-                <label htmlFor="slider-theta1" className="font-medium text-[var(--ink-primary)]">
-                  Joint 1 Angle (<span className="font-mono">θ₁</span>)
+                <label htmlFor={`${uid}-theta1`} className="font-medium text-[var(--ink-primary)]">
+                  Shoulder Angle (<span className="font-mono">θ₁</span>)
                 </label>
                 <span className="font-mono text-[var(--ink-secondary)]">{theta1}°</span>
               </div>
-              <input id="slider-theta1" type="range" min={-180} max={180} value={theta1} onChange={(e) => setTheta1(Number(e.target.value))} className="w-full cursor-pointer" />
+              <input
+                ref={theta1InputRef}
+                id={`${uid}-theta1`}
+                type="range"
+                min={-180}
+                max={180}
+                value={theta1}
+                onChange={(e) => setTheta1(Number(e.target.value))}
+                className="w-full cursor-pointer"
+              />
             </div>
 
             <div>
               <div className="mb-1 flex items-center justify-between text-xs">
-                <label htmlFor="slider-theta2" className="font-medium text-[var(--ink-primary)]">
-                  Joint 2 Angle (<span className="font-mono">θ₂</span>)
+                <label htmlFor={`${uid}-theta2`} className="font-medium text-[var(--ink-primary)]">
+                  Elbow Angle (<span className="font-mono">θ₂</span>)
                 </label>
                 <span className="font-mono text-[var(--ink-secondary)]">{theta2}°</span>
               </div>
-              <input id="slider-theta2" type="range" min={-165} max={165} value={theta2} onChange={(e) => setTheta2(Number(e.target.value))} className="w-full cursor-pointer" />
+              <input
+                id={`${uid}-theta2`}
+                type="range"
+                min={-165}
+                max={165}
+                value={theta2}
+                onChange={(e) => setTheta2(Number(e.target.value))}
+                className="w-full cursor-pointer"
+              />
             </div>
 
             {threeLink && (
               <div>
                 <div className="mb-1 flex items-center justify-between text-xs">
-                  <label htmlFor="slider-theta3" className="font-medium text-[var(--ink-primary)]">
-                    Joint 3 Angle (<span className="font-mono">θ₃</span>)
+                  <label htmlFor={`${uid}-theta3`} className="font-medium text-[var(--ink-primary)]">
+                    Wrist Angle (<span className="font-mono">θ₃</span>)
                   </label>
                   <span className="font-mono text-[var(--ink-secondary)]">{theta3}°</span>
                 </div>
-                <input id="slider-theta3" type="range" min={-165} max={165} value={theta3} onChange={(e) => setTheta3(Number(e.target.value))} className="w-full cursor-pointer" />
+                <input
+                  id={`${uid}-theta3`}
+                  type="range"
+                  min={-165}
+                  max={165}
+                  value={theta3}
+                  onChange={(e) => setTheta3(Number(e.target.value))}
+                  className="w-full cursor-pointer"
+                />
               </div>
             )}
 
             <div className={`grid gap-3 ${threeLink ? "grid-cols-3" : "grid-cols-2"}`}>
               <div>
                 <div className="mb-1 flex items-center justify-between text-xs">
-                  <label htmlFor="slider-l1" className="text-[var(--ink-secondary)]">L₁</label>
+                  <label htmlFor={`${uid}-l1`} className="text-[var(--ink-secondary)]">
+                    Upper Arm (<span className="font-mono">L₁</span>)
+                  </label>
                   <span className="font-mono text-[var(--ink-muted)]">{link1.toFixed(2)}m</span>
                 </div>
-                <input id="slider-l1" type="range" min={0.5} max={1.4} step={0.05} value={link1} onChange={(e) => setLink1(Number(e.target.value))} className="w-full cursor-pointer" />
+                <input
+                  id={`${uid}-l1`}
+                  type="range"
+                  min={0.5}
+                  max={1.4}
+                  step={0.05}
+                  value={link1}
+                  onChange={(e) => setLink1(Number(e.target.value))}
+                  className="w-full cursor-pointer"
+                />
               </div>
               <div>
                 <div className="mb-1 flex items-center justify-between text-xs">
-                  <label htmlFor="slider-l2" className="text-[var(--ink-secondary)]">L₂</label>
+                  <label htmlFor={`${uid}-l2`} className="text-[var(--ink-secondary)]">
+                    Forearm (<span className="font-mono">L₂</span>)
+                  </label>
                   <span className="font-mono text-[var(--ink-muted)]">{link2.toFixed(2)}m</span>
                 </div>
-                <input id="slider-l2" type="range" min={0.4} max={1.2} step={0.05} value={link2} onChange={(e) => setLink2(Number(e.target.value))} className="w-full cursor-pointer" />
+                <input
+                  id={`${uid}-l2`}
+                  type="range"
+                  min={0.4}
+                  max={1.2}
+                  step={0.05}
+                  value={link2}
+                  onChange={(e) => setLink2(Number(e.target.value))}
+                  className="w-full cursor-pointer"
+                />
               </div>
               {threeLink && (
                 <div>
                   <div className="mb-1 flex items-center justify-between text-xs">
-                    <label htmlFor="slider-l3" className="text-[var(--ink-secondary)]">L₃</label>
+                    <label htmlFor={`${uid}-l3`} className="text-[var(--ink-secondary)]">
+                      Hand (<span className="font-mono">L₃</span>)
+                    </label>
                     <span className="font-mono text-[var(--ink-muted)]">{link3.toFixed(2)}m</span>
                   </div>
-                  <input id="slider-l3" type="range" min={0.3} max={0.9} step={0.05} value={link3} onChange={(e) => setLink3(Number(e.target.value))} className="w-full cursor-pointer" />
+                  <input
+                    id={`${uid}-l3`}
+                    type="range"
+                    min={0.3}
+                    max={0.9}
+                    step={0.05}
+                    value={link3}
+                    onChange={(e) => setLink3(Number(e.target.value))}
+                    className="w-full cursor-pointer"
+                  />
                 </div>
               )}
             </div>
 
             <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1 text-xs">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--ink-secondary)]">
-                <input type="checkbox" checked={showWorkspace} onChange={(e) => setShowWorkspace(e.target.checked)} />
-                <span>Workspace</span>
-              </label>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--ink-secondary)]">
-                <input type="checkbox" checked={showLocalAxes} onChange={(e) => setShowLocalAxes(e.target.checked)} />
-                <span>Local axes</span>
-              </label>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--ink-secondary)]">
-                <input type="checkbox" checked={showTriangles} onChange={(e) => setShowTriangles(e.target.checked)} />
-                <span>Triangle projections</span>
-              </label>
+              <div className="inline-flex items-center gap-2 text-[var(--ink-secondary)]">
+                <input
+                  id={`${uid}-workspace`}
+                  type="checkbox"
+                  checked={showWorkspace}
+                  onChange={(e) => setShowWorkspace(e.target.checked)}
+                  className="cursor-pointer"
+                />
+                <label htmlFor={`${uid}-workspace`} className="cursor-pointer">
+                  Reachable area (workspace)
+                </label>
+              </div>
+              <div className="inline-flex items-center gap-2 text-[var(--ink-secondary)]">
+                <input
+                  id={`${uid}-axes`}
+                  type="checkbox"
+                  checked={showLocalAxes}
+                  onChange={(e) => setShowLocalAxes(e.target.checked)}
+                  className="cursor-pointer"
+                />
+                <label htmlFor={`${uid}-axes`} className="cursor-pointer">
+                  Local X/Y axes
+                </label>
+              </div>
+              <div className="inline-flex items-center gap-2 text-[var(--ink-secondary)]">
+                <input
+                  id={`${uid}-triangles`}
+                  type="checkbox"
+                  checked={showTriangles}
+                  onChange={(e) => setShowTriangles(e.target.checked)}
+                  className="cursor-pointer"
+                />
+                <label htmlFor={`${uid}-triangles`} className="cursor-pointer">
+                  Trig right-triangles (cos/sin)
+                </label>
+              </div>
             </div>
           </div>
 
-          {/* Live SE(2) Readout */}
+          {/* Live 3x3 Transform Matrix Readout */}
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 font-mono text-xs">
-            <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
-              <span>End-Effector in Base Frame</span>
-              <span>SE(2) Matrix</span>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--ink-muted)]">
+              <span className="font-sans font-semibold text-[var(--ink-primary)]">
+                Gripper Pose from Shoulder
+              </span>
+              <span>3×3 Transform Matrix</span>
             </div>
             <div className="grid grid-cols-3 gap-2 pb-2.5 text-center border-b border-[var(--border-subtle)]">
               <div className="rounded bg-[var(--surface-card)] px-2 py-1">
@@ -532,20 +727,28 @@ export function KinematicsFrameSandbox({ compact = false }: { compact?: boolean 
                 </div>
               </div>
               <div className="rounded bg-[var(--surface-card)] px-2 py-1">
-                <div className="text-[10px] text-[var(--ink-muted)]">φ</div>
+                <div className="text-[10px] font-sans text-[var(--ink-muted)]">Tip Angle (φ)</div>
                 <div className="font-semibold text-[var(--ink-primary)]">
                   {kinematics.phiDeg}°
                 </div>
               </div>
             </div>
-            <pre className="mt-2.5 overflow-x-auto text-[11px] leading-relaxed text-[var(--ink-secondary)]">
-              {`${threeLink ? "T₀³" : "T₀²"} = [ ${cosPhi.toFixed(2).padStart(5)}  ${(-sinPhi)
+            <div className="mt-2 font-sans text-[10.5px] text-[var(--ink-muted)]">
+              Col 1: Gripper X-axis · Col 2: Gripper Y-axis · Col 3: (x, y) Position
+            </div>
+            <pre
+              tabIndex={0}
+              role="region"
+              aria-label="Gripper pose 3 by 3 transform matrix"
+              className="mt-1.5 overflow-x-auto text-[11px] leading-relaxed text-[var(--ink-secondary)]"
+            >
+              <code>{`${threeLink ? "T₀³" : "T₀²"} = [ ${cosPhi.toFixed(2).padStart(5)}  ${(-sinPhi)
                 .toFixed(2)
                 .padStart(5)}  ${kinematics.relTool.x.toFixed(2).padStart(5)} ]
       [ ${sinPhi.toFixed(2).padStart(5)}  ${cosPhi
                 .toFixed(2)
                 .padStart(5)}  ${kinematics.relTool.y.toFixed(2).padStart(5)} ]
-      [  0.00   0.00   1.00 ]`}
+      [  0.00   0.00   1.00 ]`}</code>
             </pre>
           </div>
         </div>

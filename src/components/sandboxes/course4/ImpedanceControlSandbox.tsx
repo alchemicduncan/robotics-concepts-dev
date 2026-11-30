@@ -96,13 +96,13 @@ export function ImpedanceControlSandbox() {
     let safetyTone: "neutral" | "safe" | "warn" | "danger" = "neutral";
     if (inContact) {
       if (steadyForce <= 35) {
-        safetyLabel = "Safe / Compliant";
+        safetyLabel = "Gentle / Safe Contact";
         safetyTone = "safe";
       } else if (steadyForce <= 85) {
-        safetyLabel = "High Contact Force";
+        safetyLabel = "Firm Contact Force";
         safetyTone = "warn";
       } else {
-        safetyLabel = "Force Limit / Overload";
+        safetyLabel = "Force Overload Risk!";
         safetyTone = "danger";
       }
     }
@@ -154,32 +154,55 @@ export function ImpedanceControlSandbox() {
 
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-xs">
-      {/* Mode toggle header */}
+      {/* Mode toggle header with plain-English subtitles */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          role="group"
+          aria-label="Contact control mode"
+          className="flex flex-wrap items-stretch gap-2"
+        >
           <button
             type="button"
             onClick={() => setMode("stiff")}
             aria-pressed={mode === "stiff"}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-lg px-3 py-1.5 text-left transition-colors ${
               mode === "stiff"
                 ? "bg-[var(--axis-x)] text-white"
                 : "border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
-            Stiff Position Control
+            <div className="text-xs font-semibold">
+              Rigid Position Lock (Stiff)
+            </div>
+            <div
+              className={`text-[10px] ${
+                mode === "stiff" ? "text-white/85" : "text-[var(--ink-muted)]"
+              }`}
+            >
+              Fights obstacles with huge force
+            </div>
           </button>
+
           <button
             type="button"
             onClick={() => setMode("compliant")}
             aria-pressed={mode === "compliant"}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-lg px-3 py-1.5 text-left transition-colors ${
               mode === "compliant"
                 ? "bg-[var(--brand-accent)] text-white"
                 : "border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
-            Compliant Impedance Control
+            <div className="text-xs font-semibold">
+              Soft Virtual Spring (Compliant Impedance)
+            </div>
+            <div
+              className={`text-[10px] ${
+                mode === "compliant" ? "text-white/85" : "text-[var(--ink-muted)]"
+              }`}
+            >
+              Gives way gently on contact
+            </div>
           </button>
         </div>
 
@@ -203,7 +226,7 @@ export function ImpedanceControlSandbox() {
         <div className="bg-engineering-grid p-3 lg:col-span-7 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
             <span className="font-mono font-semibold text-[var(--ink-primary)]">
-              End-Effector Contact Interaction
+              Hand-to-Wall Contact Interaction
             </span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badgeStyle}`}
@@ -221,7 +244,9 @@ export function ImpedanceControlSandbox() {
             viewBox="0 0 380 230"
             className="h-[225px] w-full select-none rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)]/85"
             role="img"
-            aria-label={`Robot arm in ${mode} mode with ${analysis.steadyForce.toFixed(1)} Newtons contact force`}
+            aria-label={`Robot arm in ${
+              mode === "stiff" ? "Rigid Position Lock" : "Soft Virtual Spring"
+            } mode pressing against wall with ${analysis.steadyForce.toFixed(1)} Newtons of contact force`}
           >
             {/* Floor line */}
             <line
@@ -252,7 +277,7 @@ export function ImpedanceControlSandbox() {
                 fill="var(--axis-y)"
                 className="font-mono font-semibold"
               >
-                Target
+                Target (0.60m)
               </text>
             </g>
 
@@ -380,19 +405,23 @@ export function ImpedanceControlSandbox() {
           {/* Metrics Row */}
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)]/90 px-3 py-2">
-              <div className="text-[11px] text-[var(--ink-muted)]">Steady contact force</div>
+              <div className="text-[11px] text-[var(--ink-muted)]">Steady Push Force</div>
               <div className="font-mono text-sm font-semibold text-[var(--ink-primary)]">
                 {analysis.steadyForce.toFixed(1)} N
               </div>
             </div>
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)]/90 px-3 py-2">
-              <div className="text-[11px] text-[var(--ink-muted)]">Deflection Δx</div>
+              <div className="text-[11px] text-[var(--ink-muted)]">
+                Spring Squish (Δx)
+              </div>
               <div className="font-mono text-sm font-semibold text-[var(--ink-primary)]">
                 {analysis.deflectionMm.toFixed(0)} mm
               </div>
             </div>
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)]/90 px-3 py-2">
-              <div className="text-[11px] text-[var(--ink-muted)]">Tap impact peak</div>
+              <div className="text-[11px] text-[var(--ink-muted)]">
+                Initial Tap Spike
+              </div>
               <div className="font-mono text-sm font-semibold text-[var(--ink-primary)]">
                 {analysis.peakImpactForce.toFixed(1)} N
               </div>
@@ -406,7 +435,7 @@ export function ImpedanceControlSandbox() {
             <div>
               <div className="mb-1 flex justify-between text-xs">
                 <label htmlFor="wall-pos" className="font-medium text-[var(--ink-primary)]">
-                  Virtual wall position (target at 0.60 m)
+                  Obstacle Wall Position (x_wall)
                 </label>
                 <span className="font-mono text-[var(--brand-accent)]">
                   {wallX.toFixed(2)} m
@@ -424,13 +453,23 @@ export function ImpedanceControlSandbox() {
               />
             </div>
 
+            {mode === "stiff" && (
+              <p
+                id="imp-stiff-locked-note"
+                className="rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-[var(--ink-primary)]"
+              >
+                Switch to <strong>Soft Virtual Spring</strong> mode above to unlock{" "}
+                <strong>Stiffness (K)</strong> and <strong>Damping (B)</strong> sliders.
+              </p>
+            )}
+
             <div>
               <div className="mb-1 flex justify-between text-xs">
                 <label htmlFor="imp-k" className="font-medium text-[var(--ink-primary)]">
-                  Virtual stiffness K
+                  Virtual Spring Stiffness (K)
                 </label>
                 <span className="font-mono text-[var(--brand-accent)]">
-                  {mode === "stiff" ? `${STIFF_K} (fixed)` : `${stiffnessK}`} N/m
+                  {mode === "stiff" ? `${STIFF_K} (locked)` : `${stiffnessK}`} N/m
                 </span>
               </div>
               <input
@@ -440,6 +479,7 @@ export function ImpedanceControlSandbox() {
                 max={800}
                 step={10}
                 disabled={mode === "stiff"}
+                aria-describedby={mode === "stiff" ? "imp-stiff-locked-note" : undefined}
                 value={stiffnessK}
                 onChange={(e) => setStiffnessK(Number(e.target.value))}
                 className="w-full cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
@@ -449,10 +489,10 @@ export function ImpedanceControlSandbox() {
             <div>
               <div className="mb-1 flex justify-between text-xs">
                 <label htmlFor="imp-b" className="font-medium text-[var(--ink-primary)]">
-                  Virtual damping B
+                  Virtual Shock Absorber (B)
                 </label>
                 <span className="font-mono text-[var(--brand-accent)]">
-                  {mode === "stiff" ? `${STIFF_B} (fixed)` : `${dampingB}`} N·s/m
+                  {mode === "stiff" ? `${STIFF_B} (locked)` : `${dampingB}`} N·s/m
                 </span>
               </div>
               <input
@@ -462,6 +502,7 @@ export function ImpedanceControlSandbox() {
                 max={80}
                 step={2}
                 disabled={mode === "stiff"}
+                aria-describedby={mode === "stiff" ? "imp-stiff-locked-note" : undefined}
                 value={dampingB}
                 onChange={(e) => setDampingB(Number(e.target.value))}
                 className="w-full cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
@@ -471,24 +512,48 @@ export function ImpedanceControlSandbox() {
 
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50 p-3 space-y-1.5 text-xs">
             <div className="flex justify-between">
-              <span className="text-[var(--ink-secondary)]">Active stiffness K_eff</span>
+              <span className="text-[var(--ink-secondary)]">
+                Active Spring Stiffness (K_eff)
+              </span>
               <span className="font-mono text-[var(--ink-primary)]">
                 {analysis.kActive} N/m
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--ink-secondary)]">Damping ratio ζ</span>
+              <span className="text-[var(--ink-secondary)]">
+                Bounce Factor (Damping Ratio ζ)
+              </span>
               <span className="font-mono text-[var(--ink-primary)]">
                 {analysis.dampingRatio.toFixed(2)}{" "}
-                {analysis.dampingRatio < 0.7 ? "(underdamped)" : "(well-damped)"}
+                {analysis.dampingRatio < 0.7 ? "(bouncy)" : "(cushioned)"}
               </span>
             </div>
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              ζ &lt; 0.7 bounces against hard surfaces; ζ ≥ 0.7 cushions the initial tap smoothly.
+            </p>
           </div>
 
-          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] px-3 py-2 font-mono text-[11px] text-[var(--ink-secondary)]">
-            F = K·(x_target − x) − B·ẋ   |   τ = g(q) + J(q)ᵀ F
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] px-3 py-2 space-y-1">
+            <div className="font-mono text-[11px] font-semibold text-[var(--ink-primary)]">
+              F = K·(x_target − x) − B·ẋ &nbsp;|&nbsp; τ = g(q) + J(q)ᵀ F
+            </div>
+            <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
+              <strong className="text-[var(--ink-secondary)]">Plain English:</strong>{" "}
+              Hand force = virtual spring pull toward target minus velocity brake;{" "}
+              <span className="font-mono">J(q)ᵀ F</span> converts that gentle hand force into joint motor torques.
+            </p>
           </div>
         </div>
+      </div>
+
+      {/* Takeaway footer */}
+      <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 px-4 py-2 text-xs text-[var(--ink-secondary)]">
+        <strong className="font-semibold text-[var(--ink-primary)]">Takeaway:</strong>{" "}
+        When a wall sits 50 mm in front of the target,{" "}
+        <span className="font-medium text-[var(--ink-primary)]">Rigid Position Lock</span>{" "}
+        slams to its 180 N limit, whereas{" "}
+        <span className="font-medium text-[var(--ink-primary)]">Soft Virtual Spring</span>{" "}
+        yields safely like a human wrist wiping a table.
       </div>
     </div>
   );

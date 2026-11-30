@@ -27,7 +27,12 @@ def _(mo):
     mo.md(r"""
     # Module 3.4: Local Reactive Obstacle Avoidance (Potential Fields & DWA)
 
-    When unexpected obstacles appear nearby, reactive controllers steer using local forces or short velocity rollouts instead of re-planning a full global map. Compare **Artificial Potential Fields** (and see how they get trapped in **local minima**) against the **Dynamic Window Approach (DWA)**.
+    When unexpected obstacles appear nearby, reactive controllers steer using local forces or short velocity rollouts instead of re-planning a full global map. Compare **Artificial Potential Fields (APF)** (and see how they get trapped in **local minima** when attraction and repulsion cancel head-on) against the **DWA** (*Dynamic Window Approach*).
+
+    ### Python & NumPy Decoder
+    - **DWA Dynamic Velocity Window (`[v_lo, v_hi] × [w_lo, w_hi]`):** Because motors have finite acceleration limits `(a_v, a_w)`, in the next timestep `dt` the robot can only reach linear speeds `v ± a_v * dt` and turn rates `w ± a_w * dt`. DWA searches a small grid inside *only* this physically reachable window!
+    - **Rollout arcs:** Each candidate `(cv, cw)` pair is simulated forward for `horizon_steps` (`1.5 s`) to score goal alignment, obstacle clearance, and forward speed.
+    - **`np.arctan2(dy, dx)` & Python `%` angle wrapping:** `np.arctan2(goal[1] - ay, goal[0] - ax)` (`y` first, `x` second!) gives the goal bearing, and `(err + np.pi) % (2 * np.pi) - np.pi` wraps heading error into `[-π, π)` (relying on Python's `%` always returning a non-negative remainder).
     """)
     return
 
@@ -82,6 +87,7 @@ def _(np):
             if np.hypot(goal[0] - x, goal[1] - y) < 0.25:
                 break
 
+            # Dynamic Window: speeds reachable within one control step dt given accel limits (a_v, a_w)
             v_lo = max(min_v, v - a_v * dt)
             v_hi = min(max_v, v + a_v * dt)
             w_lo = max(-max_w, w - a_w * dt)
@@ -189,8 +195,14 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Breaking symmetry:** With `Potential Field` selected, compare `obs_y = 0.0` (head-on dead center) to `obs_y = 0.05`. Why does a 5 cm offset completely change the outcome?
-    2. **DWA clearance sweep:** Run `simulate_dwa` in the cell below at `obs_y = 0.0` and compute the minimum distance the robot maintains from the obstacle boundary.
+    1. **Breaking symmetry:** With `Potential Field`, compare `obs_y = 0.0` (head-on dead center) to `obs_y = 0.05`. Why does a tiny 5 cm offset escape the local minimum?
+    2. **DWA clearance sweep:** Run `simulate_dwa` across several obstacle offsets `obs_y in [-0.3, 0.0, 0.3]` in the cell below and verify that every rollout reaches the goal while maintaining `min_clearance > 0.14 m` (the safety buffer)!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    At `obs_y = 0.0`, APF's attractive `+X` vector and repulsive `-X` vector are perfectly anti-parallel (`180°` apart), summing to zero velocity! DWA evaluates curved `(v, ω != 0)` arcs that break symmetry immediately. Measure clearance along a `(T, 2)` trajectory with `np.linalg.norm(_traj - np.array([3.0, _oy]), axis=1) - 0.65`.
+    </details>
     """)
     return
 
@@ -198,14 +210,19 @@ def _(mo):
 @app.cell
 def _(np, potential_field_rollout, simulate_dwa):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked APF head-on local minimum vs. 5 cm symmetry break ---
     _pf_zero = potential_field_rollout((0.0, 0.0), (6.0, 0.0), (3.0, 0.0), 0.65)
     _pf_nudge = potential_field_rollout((0.0, 0.0), (6.0, 0.0), (3.0, 0.05), 0.65)
-    _dwa_zero, _ = simulate_dwa((0.0, 0.0, 0.0), (6.0, 0.0), (3.0, 0.0), 0.65)
+    print("[Ex 1] PF (obs_y=0.00) final pos:", np.round(_pf_zero[-1], 2), "(stuck!)")
+    print("[Ex 1] PF (obs_y=0.05) final pos:", np.round(_pf_nudge[-1], 2), "(escaped!)")
 
-    print("PF (obs_y=0.00) final pos:", np.round(_pf_zero[-1], 2))
-    print("PF (obs_y=0.05) final pos:", np.round(_pf_nudge[-1], 2))
-    _clearances = np.linalg.norm(_dwa_zero - np.array([3.0, 0.0]), axis=1) - 0.65
-    print(f"DWA (obs_y=0.00) final pos: {np.round(_dwa_zero[-1], 2)}, min clearance = {_clearances.min():.2f} m")
+    # --- Exercise 2: DWA safety clearance sweep across obstacle offsets ---
+    for _oy in (-0.30, 0.00, 0.30):
+        _dwa_traj, _ = simulate_dwa((0.0, 0.0, 0.0), (6.0, 0.0), (3.0, _oy), 0.65)
+        _clearances = np.linalg.norm(_dwa_traj - np.array([3.0, _oy]), axis=1) - 0.65
+        _min_c = float(_clearances.min())
+        assert _min_c > 0.14
+        print(f"[Ex 2] DWA (obs_y={_oy:+.2f}) -> final pos {np.round(_dwa_traj[-1], 2)}, min clearance = {_min_c:.3f} m")
     return
 
 

@@ -29,7 +29,15 @@ def _(mo):
 
     Welcome to the companion Python notebook for **Module 5.4**.
 
-    This notebook implements **Monte Carlo Localization (MCL)** in the same symmetric two-corridor floorplan from the sandbox. Watch how particles hold **two competing corridor hypotheses** until the robot passes the right-hand alcove — and test how random particle injection recovers from a **kidnapped robot** jump.
+    This notebook implements **MCL** (*Monte Carlo Localization* — a particle filter for robot pose `[x, y, θ]`) in the symmetric two-corridor floorplan from the sandbox. Watch how particles hold **two competing corridor hypotheses** until the robot passes the right-hand alcove — and test how random particle injection recovers from a **kidnapped robot** jump.
+
+    ### Python & NumPy Decoder
+    - **Effective particle count `N_eff = 1.0 / np.sum(weights ** 2)`:** Measures particle diversity! When all `N` particles have equal weight `1/N`, `N_eff == N`; if one particle captures almost `100%` of the weight, `N_eff -> 1.0`.
+    - **Roulette-wheel systematic resampler (`np.cumsum` + `np.searchsorted`):**
+      1. `cdf = np.cumsum(weights)` lays particle weights end-to-end along `[0.0, 1.0]` like slices of a roulette wheel (high-likelihood particles get wide slices).
+      2. `targets = u0 + np.arange(n_keep) / n_keep` places `n_keep` evenly spaced pointers around `[0, 1)` from a single random start `u0`.
+      3. `idx = np.searchsorted(cdf, targets)` binary-searches which particle slice each pointer lands in — duplicating strong particles and weeding out wall-colliding ones in `O(N log N)`!
+    - **`np.vstack([kept, rand_pts])`:** Stacks surviving resampled particles and freshly injected random particles vertically into one `(N, 3)` array.
     """)
     return
 
@@ -144,13 +152,16 @@ def _(np):
             n_eff = float(1.0 / np.sum(weights ** 2))
             neff_hist.append(n_eff)
 
-            # Systematic resample + adaptive random injection
+            # Roulette-wheel systematic resampler + adaptive random injection:
+            # 1) Boost random exploration to 35% if average scan likelihood collapses (kidnapped!)
             n_rand = int(round(n_particles * (0.35 if raw_lik.mean() < 0.08 else inject_frac)))
             n_keep = n_particles - n_rand
+            # 2) Build cumulative distribution cdf in [0, 1] and spin `n_keep` evenly spaced spokes
             cdf = np.cumsum(weights)
             cdf[-1] = 1.0
             u0 = rng.uniform(0.0, 1.0 / max(1, n_keep))
             targets = u0 + np.arange(n_keep) / max(1, n_keep)
+            # 3) Binary-search which particle's roulette slice each spoke lands inside
             idx = np.searchsorted(cdf, targets)
             kept = particles[idx].copy()
             kept[:, 0] += rng.normal(0.0, 0.06, size=n_keep)
@@ -234,7 +245,13 @@ def _(mo):
     ## Try this on your own
 
     1. **Watch bimodal symmetry break:** Inspect steps 2, 5, and 7 in the cell below and print what fraction of particles sit in the top corridor (`y > 3.0`) vs. the bottom corridor (`y < 3.0`).
-    2. **Why random injection matters for kidnapping:** Compare `inject_frac=0.0` vs. `inject_frac=0.08` when `kidnap_at=4` over 9 steps. Does the filter recover without fresh random particles?
+    2. **Random particle injection during kidnapping (`kidnap_at = 4`):** Compare `inject_frac = 0.0` vs. `inject_frac = 0.25` right at `steps = 4` (`kidnap_at = 4`, when the robot suddenly teleports to `(5.2, 1.4)` in the bottom corridor). How many more particles seed the bottom corridor (`y < 3.0`) when `inject_frac` is increased?
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    Count the fraction of particles in the bottom corridor with `np.mean(_pts_k[:, 1] < 3.0)`. Without random particle injection (`inject_frac = 0.0`), resampled particles stay clustered around their old top-corridor hypotheses unless average scan likelihood drops below the emergency threshold; raising `inject_frac` continuously seeds alternative corridors!
+    </details>
     """)
     return
 
@@ -242,15 +259,20 @@ def _(mo):
 @app.cell
 def _(np, run_mcl):
     # Exercise sandbox — edit and run this cell!
+    # --- Exercise 1: Worked bimodal top/bottom corridor symmetry break ---
     for _step in [2, 5, 7]:
         _, _pts_s, _, _ = run_mcl(n_particles=140, steps=_step, seed=7)
         _top_frac = float(np.mean(_pts_s[:, 1] > 3.0))
-        print(f"Step {_step}: top corridor = {_top_frac:.0%}, bottom corridor = {1 - _top_frac:.0%}")
+        print(f"[Ex 1] Step {_step}: top corridor = {_top_frac:.0%}, bottom corridor = {1 - _top_frac:.0%}")
 
-    for _inj in [0.0, 0.08]:
-        _tp, _pts_k, _, _ = run_mcl(n_particles=140, steps=9, kidnap_at=4, inject_frac=_inj, seed=7)
-        _err = float(np.linalg.norm(_pts_k[:, :2].mean(axis=0) - _tp[:2]))
-        print(f"Kidnapped @ step 4 with inject_frac={_inj}: final mean error @ step 9 = {_err:.2f} m")
+    # --- Exercise 2: Random particle injection right after kidnap_at=4 ---
+    _bot_fracs = {}
+    for _inj in [0.0, 0.25]:
+        _tp, _pts_k, _, _ = run_mcl(n_particles=160, steps=4, kidnap_at=4, inject_frac=_inj, seed=7)
+        _bot = float(np.mean(_pts_k[:, 1] < 3.0))
+        _bot_fracs[_inj] = _bot
+        print(f"[Ex 2] Kidnapped @ step 4 (inject_frac={_inj:.2f}): bottom-corridor hypotheses = {_bot:.0%}")
+    assert _bot_fracs[0.25] > _bot_fracs[0.0]
     return
 
 

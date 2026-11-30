@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, RotateCcw } from "lucide-react";
 
 const L1 = 0.95;
@@ -52,6 +52,12 @@ function checkArmCollision(
 }
 
 export function WorkspaceCSpaceSandbox() {
+  const uid = useId();
+  const wsSvgRef = useRef<SVGSVGElement | null>(null);
+  const csSvgRef = useRef<SVGSVGElement | null>(null);
+  const [draggingObs, setDraggingObs] = useState(false);
+  const [draggingCSpace, setDraggingCSpace] = useState(false);
+
   const [theta1, setTheta1] = useState<number>(38);
   const [theta2, setTheta2] = useState<number>(-60);
   const [obsX, setObsX] = useState<number>(0.85);
@@ -116,6 +122,18 @@ export function WorkspaceCSpaceSandbox() {
     y: wsCy - p.y * wsScale,
   });
 
+  const updateObstacleFromPointer = (clientX: number, clientY: number) => {
+    const svg = wsSvgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const vx = ((clientX - rect.left) / rect.width) * wsSize;
+    const vy = ((clientY - rect.top) / rect.height) * wsSize;
+    const nx = Math.max(-1.5, Math.min(1.5, (vx - wsCx) / wsScale));
+    const ny = Math.max(-1.5, Math.min(1.5, (wsCy - vy) / wsScale));
+    setObsX(Number(nx.toFixed(2)));
+    setObsY(Number(ny.toFixed(2)));
+  };
+
   const baseSvg = toWs(armState.base);
   const elbowSvg = toWs(armState.elbow);
   const tipSvg = toWs(armState.tip);
@@ -127,15 +145,29 @@ export function WorkspaceCSpaceSandbox() {
   const csPlotSize = 240;
   const cellPx = csPlotSize / GRID_N;
 
+  const updateCSpaceFromPointer = (clientX: number, clientY: number) => {
+    const svg = csSvgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const vx = ((clientX - rect.left) / rect.width) * 300;
+    const vy = ((clientY - rect.top) / rect.height) * 292;
+    const fracX = Math.max(0, Math.min(1, (vx - csPadLeft) / csPlotSize));
+    const fracY = Math.max(0, Math.min(1, (vy - csPadTop) / csPlotSize));
+    const nextT1 = Math.round(-180 + fracX * 360);
+    const nextT2 = Math.round(180 - fracY * 360);
+    setTheta1(nextT1);
+    setTheta2(nextT2);
+  };
+
   const markerX = csPadLeft + ((theta1 + 180) / 360) * csPlotSize;
   const markerY = csPadTop + ((180 - theta2) / 360) * csPlotSize;
 
   const collisionLabel = armState.link1Hit && armState.link2Hit
-    ? "Collision: Link 1 & Link 2"
+    ? "Collision: Upper Arm & Forearm"
     : armState.link1Hit
-    ? "Collision: Link 1"
+    ? "Collision: Upper Arm (Link 1)"
     : armState.link2Hit
-    ? "Collision: Link 2"
+    ? "Collision: Forearm (Link 2)"
     : "Collision-Free";
 
   return (
@@ -160,7 +192,7 @@ export function WorkspaceCSpaceSandbox() {
             {collisionLabel}
           </span>
           <span className="font-mono text-xs text-[var(--ink-secondary)]">
-            (θ₁, θ₂) = ({Math.round(theta1)}°, {Math.round(theta2)}°)
+            (Shoulder θ₁, Elbow θ₂) = ({Math.round(theta1)}°, {Math.round(theta2)}°)
           </span>
         </div>
 
@@ -182,21 +214,36 @@ export function WorkspaceCSpaceSandbox() {
       {/* Split Viewports */}
       <div className="grid divide-y md:grid-cols-2 md:divide-x md:divide-y-0 divide-[var(--border-subtle)]">
         {/* Left: Workspace */}
-        <div className="bg-engineering-grid p-3 flex flex-col">
-          <div className="flex items-center justify-between px-1 pb-1.5 text-xs">
-            <span className="font-semibold text-[var(--ink-primary)]">
-              1. Physical Workspace (x, y)
-            </span>
-            <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-              Tip: ({armState.tip.x.toFixed(2)}, {armState.tip.y.toFixed(2)}) m
-            </span>
+        <div className="bg-engineering-grid p-3 flex flex-col justify-between">
+          <div className="space-y-0.5 px-1 pb-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-[var(--ink-primary)]">
+                1. Physical Workspace (x, y)
+              </span>
+              <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                Tip: ({armState.tip.x.toFixed(2)}, {armState.tip.y.toFixed(2)}) m
+              </span>
+            </div>
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              Click or drag anywhere in the room to move the red obstacle circle
+            </p>
           </div>
 
           <svg
+            ref={wsSvgRef}
             viewBox={`0 0 ${wsSize} ${wsSize}`}
-            className="mx-auto h-[270px] w-full max-w-[320px] select-none"
+            className="mx-auto h-[265px] w-full max-w-[320px] select-none touch-none cursor-grab active:cursor-grabbing"
             role="img"
-            aria-label="2-link robot arm in physical workspace with circular obstacle"
+            aria-label="2-link robot arm in physical workspace with draggable red circular obstacle"
+            onPointerDown={(e) => {
+              setDraggingObs(true);
+              e.currentTarget.setPointerCapture(e.pointerId);
+              updateObstacleFromPointer(e.clientX, e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (draggingObs) updateObstacleFromPointer(e.clientX, e.clientY);
+            }}
+            onPointerUp={() => setDraggingObs(false)}
           >
             {/* Reachability ring */}
             <circle
@@ -297,30 +344,42 @@ export function WorkspaceCSpaceSandbox() {
         </div>
 
         {/* Right: 24x24 C-Space Heatmap */}
-        <div className="p-3 flex flex-col bg-[var(--surface-card)]">
-          <div className="flex items-center justify-between px-1 pb-1.5 text-xs">
-            <span className="font-semibold text-[var(--ink-primary)]">
-              2. Configuration Space (θ₁, θ₂)
-            </span>
-            <span className="text-[11px] text-[var(--ink-muted)]">
-              Click any cell to move arm
-            </span>
+        <div className="p-3 flex flex-col justify-between bg-[var(--surface-card)]">
+          <div className="space-y-0.5 px-1 pb-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-[var(--ink-primary)]">
+                2. Configuration Space (Shoulder θ₁, Elbow θ₂)
+              </span>
+              <span className="text-[11px] text-[var(--ink-muted)]">
+                Click/drag to pose arm
+              </span>
+            </div>
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              Every pixel on the right is one full (Shoulder θ₁, Elbow θ₂) pose of the arm on the left
+            </p>
           </div>
 
           <svg
+            ref={csSvgRef}
             viewBox="0 0 300 292"
-            className="mx-auto h-[270px] w-full max-w-[300px] select-none"
+            className="mx-auto h-[265px] w-full max-w-[300px] select-none touch-none cursor-crosshair"
             role="img"
-            aria-label="24 by 24 configuration space collision heatmap"
+            aria-label="24 by 24 configuration space collision map where each cell is a Shoulder theta 1 and Elbow theta 2 pose"
+            onPointerDown={(e) => {
+              setDraggingCSpace(true);
+              e.currentTarget.setPointerCapture(e.pointerId);
+              updateCSpaceFromPointer(e.clientX, e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (draggingCSpace) updateCSpaceFromPointer(e.clientX, e.clientY);
+            }}
+            onPointerUp={() => setDraggingCSpace(false)}
           >
             {/* Grid cells */}
             {cspaceGrid.cells.map((cell) => {
               const x = csPadLeft + cell.col * cellPx;
               const y = csPadTop + cell.row * cellPx;
-              const isColliding = cell.link1Hit || cell.link2Hit;
-              const fill = cell.link1Hit
-                ? "var(--axis-x)"
-                : cell.link2Hit
+              const fill = cell.link1Hit || cell.link2Hit
                 ? "var(--axis-x)"
                 : "var(--surface-subtle)";
               const opacity = cell.link1Hit ? 0.78 : cell.link2Hit ? 0.48 : 0.85;
@@ -335,18 +394,7 @@ export function WorkspaceCSpaceSandbox() {
                   fillOpacity={opacity}
                   stroke="var(--border-subtle)"
                   strokeWidth={0.4}
-                  className="cursor-pointer transition-opacity hover:opacity-80"
-                  onClick={() => {
-                    setTheta1(Math.round(cell.t1 * 10) / 10);
-                    setTheta2(Math.round(cell.t2 * 10) / 10);
-                  }}
-                >
-                  <title>
-                    {`θ₁=${cell.t1.toFixed(1)}°, θ₂=${cell.t2.toFixed(1)}° (${
-                      isColliding ? "Collision" : "Free"
-                    })`}
-                  </title>
-                </rect>
+                />
               );
             })}
 
@@ -414,7 +462,7 @@ export function WorkspaceCSpaceSandbox() {
               textAnchor="middle"
               fontWeight={600}
             >
-              θ₁ (0°)
+              Shoulder θ₁ (0°)
             </text>
             <text
               x={csPadLeft + csPlotSize}
@@ -468,15 +516,15 @@ export function WorkspaceCSpaceSandbox() {
 
           <div>
             <div className="mb-1 flex justify-between text-[11px]">
-              <label htmlFor="cspace-t1" className="text-[var(--ink-secondary)]">
-                Shoulder Angle θ₁
+              <label htmlFor={`${uid}-cspace-t1`} className="text-[var(--ink-secondary)]">
+                Shoulder Angle (<span className="font-mono">θ₁</span>)
               </label>
               <span className="font-mono text-[var(--ink-primary)]">
                 {theta1.toFixed(0)}°
               </span>
             </div>
             <input
-              id="cspace-t1"
+              id={`${uid}-cspace-t1`}
               type="range"
               min={-180}
               max={180}
@@ -489,15 +537,15 @@ export function WorkspaceCSpaceSandbox() {
 
           <div>
             <div className="mb-1 flex justify-between text-[11px]">
-              <label htmlFor="cspace-t2" className="text-[var(--ink-secondary)]">
-                Elbow Angle θ₂
+              <label htmlFor={`${uid}-cspace-t2`} className="text-[var(--ink-secondary)]">
+                Elbow Angle (<span className="font-mono">θ₂</span>)
               </label>
               <span className="font-mono text-[var(--ink-primary)]">
                 {theta2.toFixed(0)}°
               </span>
             </div>
             <input
-              id="cspace-t2"
+              id={`${uid}-cspace-t2`}
               type="range"
               min={-180}
               max={180}
@@ -518,15 +566,15 @@ export function WorkspaceCSpaceSandbox() {
           <div className="grid grid-cols-3 gap-2.5">
             <div>
               <div className="mb-1 flex justify-between text-[11px]">
-                <label htmlFor="obs-x" className="text-[var(--ink-secondary)]">
-                  obsX
+                <label htmlFor={`${uid}-obs-x`} className="text-[var(--ink-secondary)]">
+                  Obstacle X (m)
                 </label>
                 <span className="font-mono text-[var(--ink-primary)]">
                   {obsX.toFixed(2)}
                 </span>
               </div>
               <input
-                id="obs-x"
+                id={`${uid}-obs-x`}
                 type="range"
                 min={-1.5}
                 max={1.5}
@@ -539,15 +587,15 @@ export function WorkspaceCSpaceSandbox() {
 
             <div>
               <div className="mb-1 flex justify-between text-[11px]">
-                <label htmlFor="obs-y" className="text-[var(--ink-secondary)]">
-                  obsY
+                <label htmlFor={`${uid}-obs-y`} className="text-[var(--ink-secondary)]">
+                  Obstacle Y (m)
                 </label>
                 <span className="font-mono text-[var(--ink-primary)]">
                   {obsY.toFixed(2)}
                 </span>
               </div>
               <input
-                id="obs-y"
+                id={`${uid}-obs-y`}
                 type="range"
                 min={-1.5}
                 max={1.5}
@@ -560,15 +608,15 @@ export function WorkspaceCSpaceSandbox() {
 
             <div>
               <div className="mb-1 flex justify-between text-[11px]">
-                <label htmlFor="obs-r" className="text-[var(--ink-secondary)]">
-                  obsR
+                <label htmlFor={`${uid}-obs-r`} className="text-[var(--ink-secondary)]">
+                  Obstacle Radius (m)
                 </label>
                 <span className="font-mono text-[var(--ink-primary)]">
                   {obsR.toFixed(2)}
                 </span>
               </div>
               <input
-                id="obs-r"
+                id={`${uid}-obs-r`}
                 type="range"
                 min={0.12}
                 max={0.55}
@@ -581,7 +629,7 @@ export function WorkspaceCSpaceSandbox() {
           </div>
 
           <p className="text-[11px] text-[var(--ink-muted)]">
-            Darker red C-space cells = Link 1 collision; lighter red = Link 2 collision.
+            Darker red C-space cells = Upper Arm (Link 1) collision; lighter red = Forearm (Link 2) collision.
           </p>
         </div>
       </div>

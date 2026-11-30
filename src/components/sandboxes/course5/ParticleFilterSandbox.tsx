@@ -75,7 +75,7 @@ const PATROL_WAYPOINTS: Pose[] = [
 const KIDNAP_TARGETS: Array<{ waypointIdx: number }> = [
   { waypointIdx: 18 }, // Bottom corridor facing East
   { waypointIdx: 22 }, // Bottom corridor facing West
-  { waypointIdx: 9 },  // Top alcove
+  { waypointIdx: 9 }, // Top alcove
   { waypointIdx: 15 }, // Left spine
 ];
 
@@ -102,13 +102,25 @@ function wrapAngle(rad: number) {
 
 function isFreeSpace(x: number, y: number, margin = 0.16) {
   const inSpine =
-    x >= 0.4 + margin && x <= 2.0 - margin && y >= 0.6 + margin && y <= 5.4 - margin;
+    x >= 0.4 + margin &&
+    x <= 2.0 - margin &&
+    y >= 0.6 + margin &&
+    y <= 5.4 - margin;
   const inTop =
-    x >= 2.0 - margin && x <= 9.4 - margin && y >= 3.8 + margin && y <= 5.4 - margin;
+    x >= 2.0 - margin &&
+    x <= 9.4 - margin &&
+    y >= 3.8 + margin &&
+    y <= 5.4 - margin;
   const inBot =
-    x >= 2.0 - margin && x <= 9.4 - margin && y >= 0.6 + margin && y <= 2.2 - margin;
+    x >= 2.0 - margin &&
+    x <= 9.4 - margin &&
+    y >= 0.6 + margin &&
+    y <= 2.2 - margin;
   const inAlcove =
-    x >= 7.4 + margin && x <= 9.0 - margin && y >= 2.7 + margin && y <= 3.8 + margin;
+    x >= 7.4 + margin &&
+    x <= 9.0 - margin &&
+    y >= 2.7 + margin &&
+    y <= 3.8 + margin;
   return inSpine || inTop || inBot || inAlcove;
 }
 
@@ -231,7 +243,10 @@ export function ParticleFilterSandbox() {
     }
 
     const estPose: Pose = { x: mx, y: my, theta: Math.atan2(ms, mc) };
-    const meanError = Math.hypot(estPose.x - pf.truePose.x, estPose.y - pf.truePose.y);
+    const meanError = Math.hypot(
+      estPose.x - pf.truePose.x,
+      estPose.y - pf.truePose.y
+    );
 
     // Standard deviation of particle cloud around weighted mean
     let variance = 0;
@@ -242,15 +257,22 @@ export function ParticleFilterSandbox() {
     }
     const spread = Math.sqrt(variance);
 
-    let statusLabel = "Global uncertainty (uniform)";
+    let statusLabel = "Spread Everywhere — 80 equal guesses across the whole floorplan";
     if (pf.kidnappedFlag && pf.lastAvgLikelihood < 0.08) {
-      statusLabel = "Kidnapped — scan mismatch detected";
+      statusLabel =
+        "Teleported (\"Kidnapped\")! Laser scan disagrees with old cloud — click Resample then Move + Scan";
     } else if (spread < 0.75 && meanError < 0.85) {
-      statusLabel = "Converged to true hallway";
-    } else if (topClusterWeight > 0.25 && botClusterWeight > 0.25 && pf.stepCount > 0) {
-      statusLabel = "Bimodal — split across both corridors";
+      statusLabel = "Locked On! Particle cloud converged to the true hallway";
+    } else if (
+      topClusterWeight > 0.25 &&
+      botClusterWeight > 0.25 &&
+      pf.stepCount > 0
+    ) {
+      statusLabel =
+        "50/50 Split (Bimodal) — top & bottom hallways look identical to the laser scanner until passing the unique alcove!";
     } else if (pf.stepCount > 0) {
-      statusLabel = "Narrowing hypotheses";
+      statusLabel =
+        "Narrowing Guesses — weighting particles whose simulated laser rays match the real scan";
     }
 
     return { nEff, estPose, meanError, spread, statusLabel };
@@ -265,7 +287,8 @@ export function ParticleFilterSandbox() {
       const dxWorld = nextTrue.x - prevTrue.x;
       const dyWorld = nextTrue.y - prevTrue.y;
       const stepDist = Math.hypot(dxWorld, dyWorld);
-      const travelAngle = stepDist > 0.02 ? Math.atan2(dyWorld, dxWorld) : prevTrue.theta;
+      const travelAngle =
+        stepDist > 0.02 ? Math.atan2(dyWorld, dxWorld) : prevTrue.theta;
       const relDriveHeading = wrapAngle(travelAngle - prevTrue.theta);
       const dThetaFinal = wrapAngle(nextTrue.theta - prevTrue.theta);
 
@@ -304,7 +327,9 @@ export function ParticleFilterSandbox() {
           const diff = zScan[k] - pScan[k];
           sqErr += diff * diff;
         }
-        const likelihood = Math.exp(-0.5 * (sqErr / (NUM_RAYS * sigmaScan * sigmaScan)));
+        const likelihood = Math.exp(
+          -0.5 * (sqErr / (NUM_RAYS * sigmaScan * sigmaScan))
+        );
         const unnorm = p.weight * Math.max(1e-7, likelihood);
         movedParticles.push({ x: px, y: py, theta: nTheta, weight: unnorm });
         rawWeights.push(likelihood);
@@ -425,43 +450,53 @@ export function ParticleFilterSandbox() {
 
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-xs">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Toolbar + Kidnapped Robot Test Explanation */}
+      <div className="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleMoveAndSense}
+              className="inline-flex items-center gap-1 rounded-md bg-[var(--brand-accent)] px-3 py-1 text-xs font-medium text-white hover:opacity-95"
+            >
+              <StepForward className="h-3.5 w-3.5" aria-hidden="true" />
+              Move + Scan Lasers (LiDAR)
+            </button>
+            <button
+              type="button"
+              onClick={handleResample}
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--brand-accent)]"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              Resample
+            </button>
+            <button
+              type="button"
+              onClick={handleKidnap}
+              aria-describedby="pf-kidnap-caption"
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--axis-x)] hover:border-[var(--axis-x)]"
+            >
+              <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+              Teleport (&ldquo;Kidnap&rdquo;) Robot
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={handleMoveAndSense}
-            className="inline-flex items-center gap-1 rounded-md bg-[var(--brand-accent)] px-3 py-1 text-xs font-medium text-white hover:opacity-95"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
           >
-            <StepForward className="h-3.5 w-3.5" aria-hidden="true" />
-            Move + Sense
-          </button>
-          <button
-            type="button"
-            onClick={handleResample}
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--brand-accent)]"
-          >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Resample
-          </button>
-          <button
-            type="button"
-            onClick={handleKidnap}
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--axis-x)] hover:border-[var(--axis-x)]"
-          >
-            <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-            Kidnap Robot
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reset
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={handleReset}
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          Reset
-        </button>
+        <p id="pf-kidnap-caption" className="text-[11px] text-[var(--ink-muted)]">
+          <strong className="font-medium text-[var(--ink-secondary)]">
+            Teleport (&ldquo;Kidnap&rdquo;) test:
+          </strong>{" "}
+          Secretly teleports the true robot to a new spot — watch the cloud of guesses spread out and re-discover where it is using laser rays (LiDAR)!
+        </p>
       </div>
 
       <div className="grid divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]">
@@ -471,7 +506,7 @@ export function ParticleFilterSandbox() {
             viewBox="0 0 420 260"
             className="h-[270px] w-full select-none"
             role="img"
-            aria-label="Symmetric two-corridor floorplan showing true robot with LiDAR beams and 80 weighted localization particles"
+            aria-label={`Two-hallway floorplan with unique alcove showing true robot casting 8 laser rays and ${NUM_PARTICLES} weighted particle guesses`}
           >
             {/* Outer building block fill */}
             <rect
@@ -494,21 +529,22 @@ export function ParticleFilterSandbox() {
               strokeLinejoin="round"
             />
 
-            {/* Label the subtle asymmetry */}
+            {/* Label the unique alcove landmark */}
             <text
               x={toSvg(8.2, 3.05).x}
               y={toSvg(8.2, 3.05).y}
               textAnchor="middle"
               fontSize={9}
               fill="var(--ink-muted)"
-              className="font-mono"
+              className="font-mono font-semibold"
             >
-              Alcove
+              Unique Alcove
             </text>
 
             {/* 2D LiDAR beams from true robot */}
             {pf.lastScan.map((dist, idx) => {
-              const beamAngle = pf.truePose.theta + (idx / NUM_RAYS) * 2 * Math.PI;
+              const beamAngle =
+                pf.truePose.theta + (idx / NUM_RAYS) * 2 * Math.PI;
               const hit = toSvg(
                 pf.truePose.x + dist * Math.cos(beamAngle),
                 pf.truePose.y + dist * Math.sin(beamAngle)
@@ -525,7 +561,13 @@ export function ParticleFilterSandbox() {
                     strokeOpacity={0.45}
                     strokeDasharray="3 2"
                   />
-                  <circle cx={hit.x} cy={hit.y} r={2} fill="var(--axis-y)" opacity={0.75} />
+                  <circle
+                    cx={hit.x}
+                    cy={hit.y}
+                    r={2}
+                    fill="var(--axis-y)"
+                    opacity={0.75}
+                  />
                 </g>
               );
             })}
@@ -534,8 +576,14 @@ export function ParticleFilterSandbox() {
             {pf.particles.map((p, idx) => {
               const sp = toSvg(p.x, p.y);
               const relW = p.weight * NUM_PARTICLES;
-              const r = Math.max(1.8, Math.min(5.5, 1.8 + Math.sqrt(relW) * 1.4));
-              const opacity = Math.max(0.2, Math.min(0.95, 0.22 + relW * 0.45));
+              const r = Math.max(
+                1.8,
+                Math.min(5.5, 1.8 + Math.sqrt(relW) * 1.4)
+              );
+              const opacity = Math.max(
+                0.2,
+                Math.min(0.95, 0.22 + relW * 0.45)
+              );
               const hx = sp.x + Math.cos(p.theta) * (r + 3.5);
               const hy = sp.y - Math.sin(p.theta) * (r + 3.5);
               return (
@@ -556,7 +604,13 @@ export function ParticleFilterSandbox() {
             {/* Weighted mean estimate crosshair */}
             {pf.stepCount > 0 && (
               <g transform={`translate(${estSvg.x}, ${estSvg.y})`} opacity={0.85}>
-                <circle r={7} fill="none" stroke="var(--brand-accent)" strokeWidth={1.4} strokeDasharray="2 2" />
+                <circle
+                  r={7}
+                  fill="none"
+                  stroke="var(--brand-accent)"
+                  strokeWidth={1.4}
+                  strokeDasharray="2 2"
+                />
               </g>
             )}
 
@@ -581,11 +635,11 @@ export function ParticleFilterSandbox() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full border-2 border-[var(--axis-y)] inline-block" />
-                True robot + 8-ray LiDAR
+                True robot + 8 laser rays (LiDAR)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[var(--brand-accent)] inline-block" />
-                80 weighted particles
+                80 particle guesses (bigger dot = better scan match)
               </span>
             </div>
             <span className="font-mono">Steps: {pf.stepCount}</span>
@@ -597,38 +651,49 @@ export function ParticleFilterSandbox() {
           <div className="space-y-3">
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3">
               <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
-                Localization State
+                Cloud Belief State
               </div>
-              <div className="mt-1 text-xs font-semibold text-[var(--ink-primary)]">
+              <div className="mt-1 text-xs font-semibold leading-snug text-[var(--ink-primary)]">
                 {stats.statusLabel}
               </div>
             </div>
 
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 space-y-2.5">
               <div>
-                <div className="flex justify-between font-mono text-xs">
-                  <span className="text-[var(--ink-secondary)]">Effective Sample Size (N_eff)</span>
-                  <span className="font-semibold text-[var(--brand-accent)]">
+                <div className="flex justify-between gap-2 text-xs">
+                  <span className="font-medium text-[var(--ink-primary)]">
+                    Matching Particle Guesses (N_eff)
+                  </span>
+                  <span className="shrink-0 font-mono font-semibold text-[var(--brand-accent)]">
                     {stats.nEff.toFixed(1)} / {NUM_PARTICLES}
                   </span>
                 </div>
+                <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-muted)]">
+                  Click <strong>Resample</strong> when low to replace dead wall-guesses with copies of good ones.
+                </p>
                 <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--surface-card)]">
                   <div
                     className="h-full rounded-full bg-[var(--brand-accent)] transition-all"
-                    style={{ width: `${Math.min(100, (stats.nEff / NUM_PARTICLES) * 100)}%` }}
+                    style={{
+                      width: `${Math.min(100, (stats.nEff / NUM_PARTICLES) * 100)}%`,
+                    }}
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2 font-mono text-xs pt-1">
                 <div className="rounded bg-[var(--surface-card)] px-2.5 py-1.5">
-                  <div className="text-[10px] text-[var(--ink-muted)]">Mean Error</div>
+                  <div className="text-[10px] text-[var(--ink-muted)]">
+                    Avg Guess Error
+                  </div>
                   <div className="font-semibold text-[var(--ink-primary)]">
                     {stats.meanError.toFixed(2)} m
                   </div>
                 </div>
                 <div className="rounded bg-[var(--surface-card)] px-2.5 py-1.5">
-                  <div className="text-[10px] text-[var(--ink-muted)]">Cloud Spread</div>
+                  <div className="text-[10px] text-[var(--ink-muted)]">
+                    Cloud Spread
+                  </div>
                   <div className="font-semibold text-[var(--ink-primary)]">
                     {stats.spread.toFixed(2)} m
                   </div>
@@ -638,9 +703,16 @@ export function ParticleFilterSandbox() {
           </div>
 
           <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
-            <strong className="text-[var(--ink-secondary)]">Tip:</strong> Alternate{" "}
-            <span className="font-medium text-[var(--ink-primary)]">Move + Sense</span> and{" "}
-            <span className="font-medium text-[var(--ink-primary)]">Resample</span>. Both hallways look identical until the robot passes the right-hand alcove.
+            <strong className="text-[var(--ink-secondary)]">What to try:</strong>{" "}
+            Alternate{" "}
+            <span className="font-medium text-[var(--ink-primary)]">
+              Move + Scan Lasers
+            </span>{" "}
+            and{" "}
+            <span className="font-medium text-[var(--ink-primary)]">Resample</span>{" "}
+            until the robot passes the{" "}
+            <span className="font-medium text-[var(--ink-primary)]">Unique Alcove</span>{" "}
+            and breaks the 50/50 tie!
           </p>
         </div>
       </div>

@@ -88,17 +88,16 @@ function stepMotion(pose: Pose, v: number, w: number, dt: number): Pose {
   };
 }
 
-function runPredict(
-  state: EkfState,
-  qScale: number
-): EkfState {
+function runPredict(state: EkfState, qScale: number): EkfState {
   const dt = 0.5;
   const nextStep = state.step + 1;
   const { v, w } = commandAtStep(state.step);
 
   // True motion has slight physical slip & perturbation scaled by Q
-  const trueV = v * (1 + 0.06 * qScale + 0.08 * qScale * deterministicNoise(nextStep, 1));
-  const trueW = w + 0.08 * qScale + 0.1 * qScale * deterministicNoise(nextStep, 2);
+  const trueV =
+    v * (1 + 0.06 * qScale + 0.08 * qScale * deterministicNoise(nextStep, 1));
+  const trueW =
+    w + 0.08 * qScale + 0.1 * qScale * deterministicNoise(nextStep, 2);
   const nextTrue = stepMotion(state.truePose, trueV, trueW, dt);
 
   // EKF nominal motion prediction
@@ -178,7 +177,9 @@ function runUpdate(
   const trueDx = best.x - state.truePose.x;
   const trueDy = best.y - state.truePose.y;
   const trueRange = Math.hypot(trueDx, trueDy);
-  const trueBearing = wrapAngle(Math.atan2(trueDy, trueDx) - state.truePose.theta);
+  const trueBearing = wrapAngle(
+    Math.atan2(trueDy, trueDx) - state.truePose.theta
+  );
 
   const sigmaR = 0.08 * rScale;
   const sigmaB = 0.07 * rScale;
@@ -259,14 +260,28 @@ function runUpdate(
   const nextEst: Pose = {
     x: state.estPose.x + K[0][0] * innov[0] + K[0][1] * innov[1],
     y: state.estPose.y + K[1][0] * innov[0] + K[1][1] * innov[1],
-    theta: wrapAngle(state.estPose.theta + K[2][0] * innov[0] + K[2][1] * innov[1]),
+    theta: wrapAngle(
+      state.estPose.theta + K[2][0] * innov[0] + K[2][1] * innov[1]
+    ),
   };
 
   // Joseph form covariance update: (I - KH) P (I - KH)^T + K R K^T
   const I_KH: Mat3 = [
-    [1 - (K[0][0] * H[0][0] + K[0][1] * H[1][0]), -(K[0][0] * H[0][1] + K[0][1] * H[1][1]), -(K[0][0] * H[0][2] + K[0][1] * H[1][2])],
-    [-(K[1][0] * H[0][0] + K[1][1] * H[1][0]), 1 - (K[1][0] * H[0][1] + K[1][1] * H[1][1]), -(K[1][0] * H[0][2] + K[1][1] * H[1][2])],
-    [-(K[2][0] * H[0][0] + K[2][1] * H[1][0]), -(K[2][0] * H[0][1] + K[2][1] * H[1][1]), 1 - (K[2][0] * H[0][2] + K[2][1] * H[1][2])],
+    [
+      1 - (K[0][0] * H[0][0] + K[0][1] * H[1][0]),
+      -(K[0][0] * H[0][1] + K[0][1] * H[1][1]),
+      -(K[0][0] * H[0][2] + K[0][1] * H[1][2]),
+    ],
+    [
+      -(K[1][0] * H[0][0] + K[1][1] * H[1][0]),
+      1 - (K[1][0] * H[0][1] + K[1][1] * H[1][1]),
+      -(K[1][0] * H[0][2] + K[1][1] * H[1][2]),
+    ],
+    [
+      -(K[2][0] * H[0][0] + K[2][1] * H[1][0]),
+      -(K[2][0] * H[0][1] + K[2][1] * H[1][1]),
+      1 - (K[2][0] * H[0][2] + K[2][1] * H[1][2]),
+    ],
   ];
   const coreP = mul3(mul3(I_KH, state.P), transpose3(I_KH));
 
@@ -277,7 +292,8 @@ function runUpdate(
   ];
   for (let i = 0; i < 3; i++) {
     for (let j = 0; j < 3; j++) {
-      KRK[i][j] = K[i][0] * R[0][0] * K[j][0] + K[i][1] * R[1][1] * K[j][1];
+      KRK[i][j] =
+        K[i][0] * R[0][0] * K[j][0] + K[i][1] * R[1][1] * K[j][1];
     }
   }
 
@@ -350,7 +366,9 @@ export function EkfFusionSandbox() {
     const p01 = 0.5 * (ekf.P[0][1] + ekf.P[1][0]);
     const p11 = ekf.P[1][1];
     const mean = 0.5 * (p00 + p11);
-    const disc = Math.sqrt(Math.max(0, Math.pow(0.5 * (p00 - p11), 2) + p01 * p01));
+    const disc = Math.sqrt(
+      Math.max(0, Math.pow(0.5 * (p00 - p11), 2) + p01 * p01)
+    );
     const lambda1 = Math.max(1e-5, mean + disc);
     const lambda2 = Math.max(1e-5, mean - disc);
     const rx = 2 * Math.sqrt(lambda1);
@@ -379,7 +397,8 @@ export function EkfFusionSandbox() {
   const trueSvg = toSvg(ekf.truePose.x, ekf.truePose.y);
   const estSvg = toSvg(ekf.estPose.x, ekf.estPose.y);
 
-  const activeBeacon = LANDMARKS.find((l) => l.id === ekf.activeLandmarkId) ?? null;
+  const activeBeacon =
+    LANDMARKS.find((l) => l.id === ekf.activeLandmarkId) ?? null;
 
   const handlePredict = () => setEkf((prev) => runPredict(prev, qNoise));
   const handleUpdate = () =>
@@ -397,22 +416,42 @@ export function EkfFusionSandbox() {
 
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-xs">
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
+      {/* Header + Action Toolbar */}
+      <div className="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-semibold text-[var(--ink-primary)]">
+              Extended Kalman Filter (EKF) Sensor Fusion
+            </div>
+            <div className="text-[11px] text-[var(--ink-muted)]">
+              Fuses drifting wheel guesses with landmark range-bearing pings
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reset
+          </button>
+        </div>
+
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={handlePredict}
             className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--brand-accent)]"
           >
-            Predict
+            1. Predict (Move on Wheels — Bubble Grows)
           </button>
           <button
             type="button"
             onClick={handleUpdate}
             className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--brand-accent)]"
           >
-            Update
+            2. Update (Ping Beacon — Bubble Shrinks)
           </button>
           <button
             type="button"
@@ -427,15 +466,6 @@ export function EkfFusionSandbox() {
             Step Both
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={handleReset}
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          Reset
-        </button>
       </div>
 
       <div className="grid divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]">
@@ -445,12 +475,26 @@ export function EkfFusionSandbox() {
             viewBox="0 0 420 300"
             className="h-[290px] w-full select-none"
             role="img"
-            aria-label="2D EKF room view showing ground truth robot, EKF mean, 2-sigma covariance ellipse, and landmark beacons"
+            aria-label={`Extended Kalman Filter room view showing true robot, EKF estimate, 95% confidence bubble (${ellipse.rx.toFixed(2)} by ${ellipse.ry.toFixed(2)} meters), and 4 landmark beacons`}
           >
             {/* World origin */}
             <g opacity={0.45}>
-              <line x1={cx} y1={cy} x2={cx + 28} y2={cy} stroke="var(--axis-x)" strokeWidth={1.5} />
-              <line x1={cx} y1={cy} x2={cx} y2={cy - 28} stroke="var(--axis-y)" strokeWidth={1.5} />
+              <line
+                x1={cx}
+                y1={cy}
+                x2={cx + 28}
+                y2={cy}
+                stroke="var(--axis-x)"
+                strokeWidth={1.5}
+              />
+              <line
+                x1={cx}
+                y1={cy}
+                x2={cx}
+                y2={cy - 28}
+                stroke="var(--axis-y)"
+                strokeWidth={1.5}
+              />
               <circle cx={cx} cy={cy} r={2.5} fill="var(--ink-muted)" />
             </g>
 
@@ -476,7 +520,7 @@ export function EkfFusionSandbox() {
                     fill="var(--ink-secondary)"
                     className="font-mono font-semibold"
                   >
-                    {lm.id}
+                    Beacon {lm.id}
                   </text>
                 </g>
               );
@@ -522,7 +566,7 @@ export function EkfFusionSandbox() {
               strokeDasharray="5 3"
             />
 
-            {/* 2-sigma Covariance Ellipse */}
+            {/* 95% Confidence Bubble (2-sigma Covariance Ellipse) */}
             <g
               transform={`translate(${estSvg.x}, ${estSvg.y}) rotate(${-ellipse.angleDeg})`}
             >
@@ -550,7 +594,14 @@ export function EkfFusionSandbox() {
                 stroke="var(--axis-y)"
                 strokeWidth={2.2}
               />
-              <line x1={0} y1={0} x2={12} y2={0} stroke="var(--axis-y)" strokeWidth={2.2} />
+              <line
+                x1={0}
+                y1={0}
+                x2={12}
+                y2={0}
+                stroke="var(--axis-y)"
+                strokeWidth={2.2}
+              />
             </g>
 
             {/* EKF Mean robot */}
@@ -579,19 +630,19 @@ export function EkfFusionSandbox() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[var(--brand-accent)] inline-block" />
-                EKF mean & 2σ ellipse
+                EKF estimate &amp; 95% Confidence Bubble (2σ)
               </span>
             </div>
             <span className="font-mono">
               Step {ekf.step} ·{" "}
               {ekf.lastAction === "predict"
-                ? "Predicted (ellipse grew)"
+                ? "Predicted (bubble grew)"
                 : ekf.lastAction === "update"
-                ? `Updated via ${ekf.activeLandmarkId}`
+                ? `Updated via Beacon ${ekf.activeLandmarkId}`
                 : ekf.lastAction === "both"
                 ? `Predict + Update (${ekf.activeLandmarkId})`
                 : ekf.lastAction === "dropout"
-                ? "Dropout — no beacon!"
+                ? "Blocked — no beacon!"
                 : "Ready"}
             </span>
           </div>
@@ -602,8 +653,11 @@ export function EkfFusionSandbox() {
           <div className="space-y-3">
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="ekf-q" className="text-[var(--ink-secondary)]">
-                  Process noise Q (odometry)
+                <label
+                  htmlFor="ekf-q"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Wheel Slip Uncertainty (Process Noise Q)
                 </label>
                 <span className="font-mono font-medium text-[var(--ink-primary)]">
                   {qNoise.toFixed(1)}×
@@ -623,8 +677,11 @@ export function EkfFusionSandbox() {
 
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="ekf-r" className="text-[var(--ink-secondary)]">
-                  Measurement noise R (beacons)
+                <label
+                  htmlFor="ekf-r"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Beacon Rangefinder Jitter (Measurement Noise R)
                 </label>
                 <span className="font-mono font-medium text-[var(--ink-primary)]">
                   {rNoise.toFixed(1)}×
@@ -642,24 +699,33 @@ export function EkfFusionSandbox() {
               />
             </div>
 
-            <label className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs cursor-pointer">
-              <span className="font-medium text-[var(--ink-primary)]">
-                Landmark dropout (occlude beacons)
-              </span>
+            <div className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs">
+              <label
+                htmlFor="ekf-dropout"
+                className="cursor-pointer font-medium text-[var(--ink-primary)]"
+              >
+                Block Beacon Line-of-Sight (Sensor Dropout)
+              </label>
               <input
+                id="ekf-dropout"
                 type="checkbox"
                 checked={landmarkDropout}
                 onChange={(e) => setLandmarkDropout(e.target.checked)}
                 className="h-4 w-4 cursor-pointer"
               />
-            </label>
+            </div>
           </div>
 
           {/* Kalman Gain & Uncertainty Readout */}
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 space-y-2.5">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-              Kalman Gain K (3×2) & 2σ Spread
-            </p>
+            <div>
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                Kalman Gain K (3×2) &amp; 95% Confidence Bubble (2σ)
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-secondary)]">
+                Blend weight (0 = ignore beacon, higher = trust beacon): how strongly a sensor surprise pulls [x, y, heading].
+              </p>
+            </div>
 
             <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2 font-mono text-[11px] space-y-1">
               <div className="grid grid-cols-3 text-[10px] text-[var(--ink-muted)]">
@@ -667,27 +733,37 @@ export function EkfFusionSandbox() {
                 <span className="text-right">Range</span>
                 <span className="text-right">Bearing</span>
               </div>
-              {(["Δx", "Δy", "Δθ"] as const).map((rowLabel, rIdx) => (
-                <div
-                  key={rowLabel}
-                  className="grid grid-cols-3 text-[var(--ink-primary)]"
-                >
-                  <span className="text-[var(--ink-secondary)]">{rowLabel}</span>
-                  <span className="text-right">{ekf.lastK[rIdx][0].toFixed(2)}</span>
-                  <span className="text-right">{ekf.lastK[rIdx][1].toFixed(2)}</span>
-                </div>
-              ))}
+              {(["x pos (Δx)", "y pos (Δy)", "heading (Δθ)"] as const).map(
+                (rowLabel, rIdx) => (
+                  <div
+                    key={rowLabel}
+                    className="grid grid-cols-3 text-[var(--ink-primary)]"
+                  >
+                    <span className="text-[var(--ink-secondary)]">{rowLabel}</span>
+                    <span className="text-right">
+                      {ekf.lastK[rIdx][0].toFixed(2)}
+                    </span>
+                    <span className="text-right">
+                      {ekf.lastK[rIdx][1].toFixed(2)}
+                    </span>
+                  </div>
+                )
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2 font-mono text-xs">
               <div className="rounded bg-[var(--surface-card)] px-2.5 py-1.5">
-                <div className="text-[10px] text-[var(--ink-muted)]">2σ Ellipse Radii</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  95% Bubble Size (2σ)
+                </div>
                 <div className="font-semibold text-[var(--brand-accent)]">
                   {ellipse.rx.toFixed(2)} × {ellipse.ry.toFixed(2)} m
                 </div>
               </div>
               <div className="rounded bg-[var(--surface-card)] px-2.5 py-1.5">
-                <div className="text-[10px] text-[var(--ink-muted)]">Mean Error</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  Position Error
+                </div>
                 <div className="font-semibold text-[var(--ink-primary)]">
                   {posError.toFixed(2)} m
                 </div>
@@ -695,6 +771,15 @@ export function EkfFusionSandbox() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Guided prompt footer */}
+      <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 px-4 py-2 text-xs text-[var(--ink-secondary)]">
+        <strong className="font-semibold text-[var(--ink-primary)]">What to try:</strong>{" "}
+        Click <span className="font-medium text-[var(--ink-primary)]">1. Predict</span>{" "}
+        three times in a row to watch the 95% confidence bubble inflate, then click{" "}
+        <span className="font-medium text-[var(--ink-primary)]">2. Update</span>{" "}
+        to ping a landmark beacon and snap the bubble tight again!
       </div>
     </div>
   );

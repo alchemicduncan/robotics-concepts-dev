@@ -11,9 +11,10 @@ export function SiteFooter() {
               Robotics Concepts
             </p>
             <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-              An interactive guide to building spatial and physical robotics
-              intuition right in the browser — connecting classical geometry and
-              control to modern simulation and robot learning.
+              A beginner-friendly, interactive guide to robotics for software
+              engineers and curious coders — building visual intuition first,
+              defining every term in plain English, and connecting geometry and
+              control to modern robot AI.
             </p>
           </div>
 
@@ -40,31 +41,28 @@ export function SiteFooter() {
 
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-              Platform Architecture
+              Zero Setup Required
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
-              Built as a Next.js + Tailwind shell designed to host heterogeneous
-              interactive runtimes: native Canvas/SVG widgets, reactive{" "}
-              <span className="font-mono text-xs text-[var(--ink-primary)]">
-                marimo
-              </span>{" "}
-              Python/WASM notebooks, Three.js 3D inspectors, and MuJoCo WASM
-              labs.
+              If you know basic Python or TypeScript, you already have
+              everything you need. Every lesson pairs interactive browser labs
+              with self-contained NumPy notebooks you can run right in a browser
+              tab or Google Colab.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Link
                 href="/sandboxes"
                 className="inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
               >
-                Browse all sandboxes →
+                Browse all interactive labs →
               </Link>
             </div>
           </div>
         </div>
 
         <div className="mt-10 flex flex-col justify-between gap-2 border-t border-[var(--border-subtle)] pt-6 text-xs text-[var(--ink-muted)] sm:flex-row">
-          <p>Robotics Concepts · Curriculum Framework Mockup</p>
-          <p>Designed for visual-first robotics intuition</p>
+          <p>Robotics Concepts · Interactive Robotics Guide</p>
+          <p>Visual intuition first — equations &amp; code right behind it</p>
         </div>
       </div>
     </footer>

@@ -1,291 +1,385 @@
-import type { LessonContent } from "./course1Lessons";
+import type { LessonContent } from "./lessonTypes";
 
 export const COURSE_4_LESSONS: Record<string, LessonContent> = {
   "c4-m1": {
     moduleId: "c4-m1",
-    readTime: "6 min read",
+    readTime: "7 min read",
     intro:
-      "Up to now, we've treated robot motion like drawing on graph paper — ask for an angle, and the arm magically snaps there. The first time you power up real motors on a workbench, you learn fast that physics pushes back. Gravity pulls links downward, joints stick with friction, and a blind motor command almost never lands where you hoped.",
+      "Up to now, we've treated robot motion like drawing on graph paper — ask for an angle, and the arm magically snaps there. The first time I wired up real motors on a workbench, I learned fast that physics pushes back. Gravity pulls links downward, gearboxes stick with friction, and sending a blind **torque** (`τ`, the rotational twisting force from a motor) almost never lands the arm where you hoped.",
     sectionsBeforeSandbox: [
       {
         heading: "Why blind commands sag and drift",
         paragraphs: [
-          "Imagine holding your foot completely steady on a car's gas pedal at 30% throttle. On flat pavement, you might cruise happily at 45 mph. Hit a steep hill, catch a headwind, or load three friends into the back seat, and your speed drops even though your foot didn't move an inch. That's open-loop control: you send a command based on a guess, and you never look at what actually happened.",
-          "A robot arm running open-loop has the exact same problem. Suppose you calculate how much motor current it takes to hold a 1 kg arm horizontal, and you send that fixed current. If someone clips a 200 g camera onto the wrist, or the gearbox warms up and loses a bit of friction, the arm quietly sags below the target. Worse, if a breeze or a light bump knocks the arm aside, an open-loop controller has no idea anything went wrong.",
+          "Imagine holding your foot completely steady on a car's gas pedal at 30% throttle. On flat pavement, you might cruise happily at 45 mph. Hit a steep hill, catch a headwind, or load three friends into the back seat, and your speed drops even though your foot didn't move an inch. That's **open-loop control**: you send a fixed command based on a guess, and you never check what actually happened.",
+          "A robot arm running open-loop runs into the exact same wall. Suppose you figure out how much motor torque it takes to hold an empty 1 kg arm horizontal, and you send that constant command forever. The moment the gripper picks up an extra **payload** (extra weight held by the gripper, like a 200 g wrench) or someone bumps the elbow, the arm quietly sags below the target. Because nothing is watching the joint, the controller has no idea anything went wrong.",
         ],
       },
       {
-        heading: "Closing the loop with an error signal",
+        heading: "Closing the loop with cruise control and encoders",
         paragraphs: [
-          "Closed-loop feedback fixes this by constantly asking one simple question: where do I want to be, minus where am I right now? That difference — target minus measured position — is the error signal e(t).",
-          "Once a joint encoder tells the controller the real angle hundreds or thousands of times a second, the motor can react automatically:",
+          "Think about switching from a steady foot on the gas pedal to **car cruise control** — or how a **home thermostat** keeps a room at 70°F when a cold window opens. Neither system guesses one magic heater or throttle setting in advance. Instead, both measure reality continuously and adjust whenever a gap opens up.",
+          "On a robot, we close that loop by mounting a **joint encoder** (a rotary angle sensor on the motor shaft) and checking it hundreds or thousands of times per second — a control rate measured in **Hz** (control updates per second). At every tick, the controller computes one humble number: where I want to be minus where I actually am. That gap is the **error signal** `e(t)`:",
         ],
         bullets: [
-          "If the arm sags below the target, error becomes positive and the motor pushes harder upward.",
-          "If the arm overshoots above the target, error flips negative and the motor pulls back.",
-          "If someone pokes the arm mid-task (an external disturbance), the encoder spots the deviation immediately and the controller fights to reject it.",
+          "If gravity pulls the arm below the target, `e(t)` becomes positive and the motor twists harder upward.",
+          "If momentum carries the arm past the target, `e(t)` flips negative and the motor pulls back.",
+          "If someone pokes the wrist mid-air, the encoder catches the dip on the very next millisecond and fights to recover.",
         ],
+        codeSnippet: {
+          language: "python",
+          caption: "Blind open-loop command vs. a 500 Hz closed-loop feedback loop",
+          code: `# Open-loop: send a guess and hope nothing changes
+set_torque(0.5)
+sleep(2.0)  # sags if payload changes or someone bumps the arm!
+
+# Closed-loop (500 Hz): measure reality and push proportional to error
+while True:
+    error = target_angle - read_encoder()
+    set_torque(kp * error)
+    sleep(1 / 500)`,
+        },
       },
     ],
     sandboxPrompt:
-      "In the Gravity-Loaded PID Tuner below, start by dragging Kp, Ki, and Kd down to zero (pure open-loop with zero torque) or turning Kp way down to see the arm sag under gravity. Then bring Kp up to around 25 and toggle 'Inject disturbance poke' to watch a closed loop catch and recover from a mid-air bump.",
+      "In the Gravity-Loaded Tuner below, click the **Zero Torque (Open-Loop)** preset first to watch the unpowered arm fall straight down under gravity, then click **PD (Sags)** to turn on feedback. Drag `Kp` (spring stiffness per degree of error — we'll unpack `Ki` and `Kd` in Module 4.2) from `5` up to `35`, and toggle **Inject disturbance poke** to watch the closed loop catch a mid-air bump.",
     sectionsAfterSandbox: [
       {
-        heading: "The stubborn catch: proportional droop",
+        heading: "The stubborn catch: why proportional feedback still sags",
         paragraphs: [
-          "Even with feedback turned on, notice something sneaky in the plot when Gravity Compensation is off and Ki is 0: the arm climbs up toward the target, stops oscillating, and then settles noticeably below the dashed target line.",
-          "Why doesn't a simple proportional controller finish the job? Because proportional torque equals Kp times error. If the arm ever reached zero error, the motor torque would drop to zero too — and gravity would immediately yank the arm right back down. So the arm finds a compromise angle where its sag creates just enough error to hold up its own weight.",
+          "When you clicked **PD (Sags)** and dragged `Kp` upward, you probably noticed something sneaky in the plot: the arm climbs briskly toward the dashed `25°` target line, settles down cleanly, and then parks itself several degrees **below** the goal.",
+          "Why doesn't a pure proportional loop finish the last few degrees? Look at `τ_fb = Kp · e(t)`. If the arm ever reached the exact target, `e(t)` would hit zero, motor torque `τ_fb` would drop to zero, and gravity would immediately yank the arm right back down. So the arm settles into an honest compromise where a few degrees of droop create just enough error to hold up its own weight. Removing that final droop is exactly what Module 4.2 solves.",
         ],
       },
     ],
     mathTakeaway: {
-      title: "The feedback error signal",
-      formula: "e(t) = θ_target − θ_measured(t)   →   τ_fb = f(e, ė, ∫e dt)",
+      title: "Proportional closed-loop feedback",
+      formula: "e(t) = θ_target − θ_measured(t)   →   τ_fb = Kp · e(t)",
       explanation:
-        "Open-loop control ignores θ_measured entirely. Closed-loop control measures the gap at every tick and turns that gap into corrective motor torque.",
+        "Open-loop control ignores θ_measured(t) completely. Closed-loop control measures the angle gap at every tick and multiplies it by stiffness gain Kp to produce corrective motor torque.",
+      symbolTable: [
+        { symbol: "e(t)", meaning: "Angle error at time `t` (how far off target we are right now)" },
+        { symbol: "θ_target", meaning: "Desired joint angle we asked the arm to reach" },
+        { symbol: "θ_measured(t)", meaning: "Actual joint angle reported live by the shaft encoder" },
+        { symbol: "Kp", meaning: "Proportional stiffness gain — torque applied per unit of angle error" },
+        { symbol: "τ_fb", meaning: "Corrective feedback torque sent to the motor (`N·m`)" },
+      ],
     },
     checkYourIntuition: {
       question:
         "You command an open-loop motor torque calibrated for an empty gripper, then pick up a heavy wrench without changing the command. What happens?",
       options: [
         "The arm still hits the exact target angle because the motor torque stayed constant",
-        "The arm sags below the target because it has no encoder feedback to notice the extra weight",
+        "The arm sags below the target because it has no encoder feedback to notice the extra payload",
         "The arm oscillates violently back and forth around the target",
       ],
       correctIndex: 1,
       explanation:
-        "Open-loop control never checks the actual joint angle. With extra payload torque pulling down and no feedback loop increasing motor current, the arm settles lower than planned.",
+        "Open-loop control never reads the joint encoder. With extra payload weight pulling down and no feedback loop increasing motor torque, the arm settles lower than planned.",
     },
     modernRoboticsNote:
-      "Even when a learned policy runs slowly at 20–50 Hz, real robots rely on a tight inner feedback loop running at 500–2,000 Hz right at the motor drivers to track targets cleanly and reject unexpected bumps.",
+      "Even when a learned AI policy decides high-level moves at a leisurely `20–50 Hz`, real robot arms rely on a tight inner feedback loop running at `500–2,000 Hz` right on the motor drivers to track targets smoothly and reject unexpected bumps.",
   },
 
   "c4-m2": {
     moduleId: "c4-m2",
     readTime: "8 min read",
     intro:
-      "PID control has been around for over a century, and honestly, it's still the workhorse running underneath most robots you've ever seen. Once you stop treating Kp, Ki, and Kd as mysterious tuning knobs and picture them as a physical spring, a shock absorber, and a patient memory bank, tuning stops feeling like guesswork.",
+      "**PID (Proportional–Integral–Derivative)** control has been around for over a century, and honestly, it is still the quiet workhorse running underneath almost every robot I've ever worked on. When I first tried tuning `Kp`, `Ki`, and `Kd`, I treated them like three magic numbers to guess at random. Once you picture them instead as a **virtual spring**, a **patient memory bank**, and a **viscous shock absorber**, tuning stops feeling like guesswork.",
     sectionsBeforeSandbox: [
       {
-        heading: "P is a spring, D is a shock absorber",
+        heading: "P is a spring, D stops the ringing",
         paragraphs: [
-          "The Proportional term (Kp · e) acts like an invisible rubber band or coil spring tied between the arm and the target angle. Crank Kp up and the spring gets stiffer: the arm snaps toward the target faster and sags less under gravity. Crank it too high without anything to slow the arm down, though, and the arm flies right past the target and bounces up and down like a car with blown shocks.",
-          "That's where the Derivative term (Kd · ė) comes in. Instead of looking at where the arm is, D looks at how fast the error is changing — essentially how fast the joint is moving. It behaves like a viscous oil damper or shock absorber, resisting rapid motion so the arm glides onto the target without ringing.",
+          "The **Proportional** term (`Kp · e`) acts like an invisible coil spring stretched between the arm's current angle and the target. Crank `Kp` up and the spring gets stiffer: the arm snaps toward the goal faster and droops less under gravity. Crank `Kp` high on its own, though, and momentum carries the arm right past the target — **ringing** (oscillating back and forth across the target like a plucked guitar string or struck bell) before it finally calms down.",
+          "That's why we pair the spring with the **Derivative** term (`Kd · de/dt`). Instead of asking where the arm is, `D` asks how fast the error is changing — essentially how fast the joint is moving. Just like the hydraulic closer on a heavy screen door, `Kd` pushes back against rapid motion, bleeding off extra speed so the arm glides onto the target without ringing.",
         ],
       },
       {
-        heading: "I cleans up steady-state droop — until it winds up",
+        heading: "I cleans up steady-state error — unless it winds up",
         paragraphs: [
-          "Even a well-damped PD controller still sags slightly against constant gravity, because a spring has to stay stretched to hold weight. The Integral term (Ki · ∫ e dt) fixes that by keeping a running sum of past error over time. As long as the arm sits even half a degree low, that sum keeps growing and quietly adds extra upward torque until the steady-state error reaches zero.",
-          "The catch shows up when something blocks the arm or the motor hits its torque limit. While the arm is pinned, the integral sum keeps piling up like a coiled spring — a headache called integral windup. The moment the obstacle moves, that huge stored integral blasts the arm into a nasty overshoot.",
+          "Even a smoothly damped `PD` loop leaves behind **steady-state error** (the stubborn gap left over after motion settles) whenever constant gravity pulls on the arm, because a spring only pulls while it stays stretched. The **Integral** term (`Ki · ∫ e(s) ds`) erases that gap by keeping a running sum of past error over time. As long as the arm sits even half a degree low, that running sum keeps climbing and quietly adds upward torque until steady-state error hits zero.",
+          "The catch shows up when an obstacle blocks the arm or the motor hits its maximum torque limit. While the arm is stuck, an unchecked integral sum keeps piling higher and higher — a classic trap called **integral windup**. The instant the obstacle clears, all that pent-up sum unleashes at once and flings the arm into a huge overshoot unless we clamp the sum with **anti-windup** limits.",
         ],
       },
     ],
     sandboxPrompt:
-      "Try tuning a classic PID response in the sandbox below: set Kp = 32, Kd = 0, Ki = 0 and notice the bouncy overshoot. Slowly raise Kd toward 6–8 until the ringing disappears. Then watch the steady-state error readout, add Ki = 12, and see how it pulls the settled angle cleanly onto the dashed target.",
+      "Try tuning a clean PID step response in the sandbox below: set `Kp = 32`, `Kd = 0`, `Ki = 0` first to see pure spring ringing. Raise `Kd` toward `6–8` until the ringing vanishes. Finally, check the steady-state error readout and bring `Ki` up to `12–16` to pull the settled arm cleanly onto the dashed target.",
     sectionsAfterSandbox: [
       {
-        heading: "Why cranking D too high hurts on real encoders",
+        heading: "What PID actually looks like in six lines of code",
         paragraphs: [
-          "In a clean simulation, derivative gain feels like free stability — crank Kd up and oscillations vanish. On real hardware, joint encoders measure position in discrete ticks and carry electrical jitter. Taking a numerical derivative (Δθ / Δt) amplifies high-frequency sensor noise by 1/Δt.",
-          "If your loop runs at 1 kHz and Kd is too aggressive, the motor starts buzzing, heating up, and vibrating against phantom velocity spikes. That's why practical controllers low-pass filter the velocity estimate and keep Kd just high enough for clean damping.",
+          "On paper, integrals and derivatives look like calculus homework. Inside a robot's `1,000 Hz` control loop, they are wonderfully ordinary arithmetic: an accumulator `error_sum += error * dt` and a finite difference `(error - prev_error) / dt`.",
+          "One hardware gotcha worth knowing early: real joint encoders count discrete ticks, so dividing tiny tick jumps by a tiny `dt` (`0.001 s`) amplifies high-frequency jitter by `1000×` and makes motors buzz and run hot if `Kd` is too aggressive. Real controllers tame that buzz by clamping the integral sum (**anti-windup**) and smoothing raw velocity with a one-line **low-pass filter** (an exponential moving average):",
         ],
+        codeSnippet: {
+          language: "python",
+          caption: "Discrete PID tick with anti-windup clamping and velocity low-pass filter",
+          code: `error = target - angle
+error_sum = np.clip(error_sum + error * dt, -max_i, max_i)   # integral + anti-windup
+raw_vel = (error - prev_error) / dt                          # raw derivative de/dt
+vel = 0.85 * vel + 0.15 * raw_vel                            # low-pass filter buzz
+torque = kp * error + ki * error_sum + kd * vel
+prev_error = error`,
+        },
         bullets: [
-          "Start with Kp only: raise it until the arm responds briskly with mild oscillation.",
-          "Add Kd: increase damping until overshoot settles smoothly without motor buzz.",
-          "Add a gentle Ki (with anti-windup clamping) or gravity compensation to remove steady-state sag.",
+          "Start with `Kp` alone (`Ki = 0`, `Kd = 0`): raise stiffness until the arm moves briskly with light ringing.",
+          "Bring up `Kd` next: add just enough damping to stop overshoot without making the motor buzz.",
+          "Add gentle `Ki` (with anti-windup clamping) — or feedforward gravity compensation — to clear steady-state error.",
         ],
       },
     ],
     mathTakeaway: {
       title: "Parallel PID control law",
-      formula: "τ = Kp · e(t)  +  Ki · ∫ e(τ) dτ  +  Kd · (de/dt)",
+      formula: "τ = Kp · e(t)  +  Ki · ∫₀ᵗ e(s) ds  +  Kd · (de/dt)",
       explanation:
-        "P pulls proportionally to current error (spring), I accumulates persistent error over time (droop remover), and D opposes fast motion (damper).",
+        "We use s as the dummy time variable inside the integral from 0 to t so it never collides with motor torque τ on the left! P pulls like a spring, I accumulates stubborn past error, and D damps fast motion.",
+      symbolTable: [
+        { symbol: "τ", meaning: "Commanded motor torque (`N·m`)" },
+        { symbol: "e(t)", meaning: "Current angle error `θ_target − θ_measured(t)`" },
+        { symbol: "∫₀ᵗ e(s) ds", meaning: "Running sum of error accumulated from time `0` to `t` (`s` is elapsed time)" },
+        { symbol: "de/dt", meaning: "Rate of change of error (how fast the gap is closing or opening)" },
+        { symbol: "Kp, Ki, Kd", meaning: "Proportional (spring), Integral (memory), and Derivative (damper) gains" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "Your robot arm reaches its target angle quickly, but overshoots and rings back and forth five times before settling. Which gain adjustment fixes that ringing first?",
+        "Your robot arm reaches its target angle quickly, but overshoots and exhibits ringing five times before settling. Which gain adjustment fixes that ringing first?",
       options: [
-        "Increase Ki so the integral term pushes harder",
-        "Increase Kd to add velocity damping, or slightly lower Kp",
-        "Set Kd to zero so friction isn't fought",
+        "Increase `Ki` so the integral term pushes harder",
+        "Increase `Kd` to add velocity damping, or slightly lower `Kp`",
+        "Set `Kd` to zero so gearbox friction isn't fought",
       ],
       correctIndex: 1,
       explanation:
-        "Ringing and overshoot mean the virtual spring (Kp) has too little damping (Kd). Adding derivative damping absorbs kinetic energy as the arm approaches the target.",
+        "Ringing and overshoot happen when the virtual spring (`Kp`) stores kinetic energy with too little damping (`Kd`) to absorb it as the arm approaches the target.",
     },
     modernRoboticsNote:
-      "Most quadrupeds and manipulators trained with reinforcement learning actually output target joint angles into a fast PD loop (Ki = 0, moderate Kp and Kd) so the robot stays compliant instead of fighting contacts with a winding integrator.",
+      "Most quadrupeds and manipulators trained with reinforcement learning output target joint angles into a fast **PD loop** (`Ki = 0`, moderate `Kp` and `Kd`) so legs and grippers stay springy on uneven ground instead of winding up an integrator against obstacles.",
   },
 
   "c4-m3": {
     moduleId: "c4-m3",
-    readTime: "6 min read",
+    readTime: "7 min read",
     intro:
-      "If you've ever swung a hammer while holding the wooden grip versus flipping it around and swinging it from the heavy steel head, you already understand rotational inertia in your bones. The total weight in your hand didn't change by a single gram, yet one way feels effortless and the other feels like wrestling a crowbar.",
+      "If you've ever swung a hammer while holding the wooden handle versus flipping it around and gripping the heavy steel head, you already feel **rotational inertia** in your wrists. Total mass didn't change by a single gram, yet one orientation whips around effortlessly and the other feels sluggish. Designing fast, nimble robots comes down to respecting where mass sits relative to every joint.",
     sectionsBeforeSandbox: [
       {
-        heading: "Mass vs. center of mass vs. r-squared",
+        heading: "Linear `F = m · a` vs. rotational `τ = I · α`",
         paragraphs: [
-          "For straight-line motion, F = m·a tells the whole story: twice the mass takes twice the push. For spinning joints, distance from the pivot matters far more than raw mass alone. A point mass m sitting at radius r from a hinge has rotational inertia I = m·r².",
-          "Notice that squared r. Move a 2 kg motor twice as far down a robot arm, and its rotational inertia doesn't double — it quadruples. Meanwhile, the arm's Center of Mass (CoM) shifts outward too, lengthening the lever arm that gravity pulls on every time the shoulder lifts.",
+          "For straight-line pushes, Newton's `F = m · a` says double the mass needs double the force. Spinning around a hinge swaps every piece of that equation into its rotational twin: `τ = I · α` (**Torque = Rotational Inertia × Angular Acceleration**). And for a lump of mass `m` sitting at a **lever arm** (perpendicular distance `r` from the pivot axis), rotational inertia is `I = m · r²`.",
+          "That `r²` exponent changes every hardware decision you make. Slide a `2 kg` **actuator** (a motor + gearbox assembly) twice as far down a link, and its rotational inertia around the shoulder doesn't double — it **quadruples** (`2² = 4×`). At the same time, the link's **Center of Mass (CoM)** — the single balance point where gravity effectively pulls on the whole part — shifts outward, lengthening the lever arm the shoulder has to hold up even while standing still.",
         ],
       },
       {
-        heading: "Why engineers hide heavy motors near the shoulder",
+        heading: "Why smart robots keep motors proximal",
         paragraphs: [
-          "Think about how a human arm is built. Your shoulder and upper arm carry thick muscles; your forearm tapers down; your fingers are light tendons driven remotely from the forearm. Robot designers copy that exact trick for the exact same physics reason.",
-          "If you bolt a heavy wrist actuator straight out at the end of a long link, the shoulder motor now has to accelerate both the payload and that wrist motor through a huge radius r. Put the elbow and wrist motors back near the shoulder instead — driving the outer joints through belts, pushrods, or cable transmissions — and the outer links stay feather-light.",
+          "Look at your own arm for a second. Your heavy shoulder and bicep muscles sit close to your torso, while your fingers are moved by light tendons pulled all the way from your forearm. Engineers call mounting actuators close to the shoulder or hip base **proximal** placement — as opposed to bolting heavy motors out near the wrist or ankle.",
+          "Whenever you keep heavy actuators proximal and route power outward with belts, cables, or pushrod linkages, `r` stays tiny. The outer links stay feather-light, the shoulder needs a smaller motor, and accidental bumps carry far less momentum.",
         ],
       },
     ],
     sandboxPrompt:
-      "Drag the motor placement slider from 0.05 L (right at the shoulder) out to 0.95 L (near the wrist), and watch how both rotational inertia I and the required shoulder torque bar shoot up quadratically.",
+      "Drag the motor placement slider from `0.05 L` (proximal, tucked right at the shoulder) out to `0.95 L` (out at the wrist) in the Inertia & Swing Lab below, and watch how both rotational inertia `I` and required shoulder torque climb with `r²`.",
     sectionsAfterSandbox: [
       {
-        heading: "From a single scalar I to a 3D inertia tensor",
+        heading: "Unpacking the `3×3` inertia tensor in 3D",
         paragraphs: [
-          "In 2D around a single hinge pin, inertia is just one number I. Once a rigid link tumbles in 3D space, how hard it is to spin depends on which axis you twist around — spinning a broomstick along its long axis is trivial compared to cartwheeling it end-over-end.",
-          "We pack those directional resistances into a 3×3 symmetric matrix called the inertia tensor, alongside the link's center of mass offset. In every URDF or MJCF robot description file, each rigid body carries those exact numbers: mass, center-of-mass XYZ, and the 3×3 inertia matrix.",
+          "Around a single 2D pin joint, rotational inertia is just one number `I`. Once a link can tumble or twist in 3D space, how hard it is to spin depends on **which axis** you spin around — twirling a broomstick between your palms along its length is easy, whereas cartwheeling that same broomstick end-over-end takes real effort.",
+          "Physics engines store those directional resistances in a `3×3` matrix called the **inertia tensor**, measured about the link's Center of Mass. Its three main diagonal numbers (`Ixx`, `Iyy`, `Izz`) tell you how stubbornly the body resists spinning around its local `X`, `Y`, and `Z` axes, while the off-diagonal terms (`Ixy`, `Ixz`, `Iyz`) capture any lopsided wobble if the part isn't symmetric:",
         ],
+        codeSnippet: {
+          language: "typescript",
+          caption: "Link mass properties and r-squared inertia scaling in TypeScript",
+          code: `const link = {
+  massKg: 2.0,
+  comMeters: [0.35, 0.0, 0.0], // balance point (Center of Mass)
+  // Diagonal entries = resistance to spinning around local X, Y, Z axes:
+  inertiaTensor: { Ixx: 0.004, Iyy: 0.082, Izz: 0.082 }, // thin rod along X!
+};
+
+const shoulderInertiaAtRadius = (m: number, r: number) => m * r ** 2;`,
+        },
       },
     ],
     mathTakeaway: {
-      title: "Point-mass rotational inertia",
-      formula: "I = Σ mᵢ · rᵢ²     and     τ_accel = I · α",
+      title: "Rotational inertia and angular acceleration",
+      formula: "I = Σ mᵢ · rᵢ²     and     τ = I · α",
       explanation:
-        "Because radius r is squared, mass near the tip dominates rotational inertia and forces the base actuator to burn far more torque for the same angular acceleration α.",
+        "Just like F = m · a for straight lines, torque τ equals rotational inertia I times angular acceleration α. Because distance r is squared, mass near the wrist dominates I.",
+      symbolTable: [
+        { symbol: "mᵢ", meaning: "Mass of each component along the link (`kg`)" },
+        { symbol: "rᵢ", meaning: "Distance (lever arm) from the joint rotation axis to `mᵢ` (`m`)" },
+        { symbol: "I", meaning: "Rotational inertia around the joint (`kg·m²`) — resistance to speeding up or slowing down" },
+        { symbol: "α", meaning: "Angular acceleration (`rad/s²`) — how fast spin speed changes" },
+        { symbol: "τ", meaning: "Net torque needed to produce angular acceleration `α` (`N·m`)" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "You move a 2 kg elbow actuator from 0.25 m away from the shoulder out to 0.75 m away (3× farther). By what factor does that motor's contribution to shoulder rotational inertia grow?",
+        "You move a 2 kg elbow actuator from a proximal mount `0.25 m` from the shoulder out to `0.75 m` away (`3×` farther). By what factor does that motor's contribution to shoulder rotational inertia grow?",
       options: [
-        "3× — it scales linearly with distance",
-        "6× — distance doubles the lever arm twice",
-        "9× — rotational inertia scales with r²",
+        "`3×` — rotational inertia scales linearly with lever arm distance",
+        "`6×` — distance doubles the torque twice",
+        "`9×` — rotational inertia scales with `r²` (`3² = 9`)",
       ],
       correctIndex: 2,
       explanation:
-        "Since I = m·r², tripling the distance r multiplies inertia by 3² = 9×, which is why proximal actuator placement makes arms dramatically faster and lighter.",
+        "Because `I = m · r²`, tripling the radius `r` multiplies that motor's rotational inertia around the shoulder by `3² = 9×` — the main reason legged robots and fast arms keep actuators proximal.",
     },
     modernRoboticsNote:
-      "Legged robots like Spot, Unitree quadrupeds, and modern humanoids obsessively cluster knee and ankle actuators up in the hip or thigh, using linkages or belts below so legs can swing rapidly without bruising impact inertia.",
+      "Quadrupeds like Spot and Unitree Go2, along with modern humanoids, tuck their knee and ankle actuators high up in the hip and thigh (**proximal** actuation) via linkages or belts so the lower legs swing fast and survive footfalls without jarring impacts.",
   },
 
   "c4-m4": {
     moduleId: "c4-m4",
-    readTime: "7 min read",
+    readTime: "8 min read",
     intro:
-      "Once a robot has two or more joints swinging together, each joint stops living in its own tidy bubble. Bending your elbow changes how heavy your shoulder feels; spinning your waist flings your outstretched hand outward. The rigid-body manipulator equation looks intimidating at first glance, yet every single symbol in it corresponds to a physical push you can feel yourself.",
+      "The first time you open a robotics textbook and see `M(q)q̈ + C(q,q̇)q̇ + g(q) = τ`, it looks like a wall of hieroglyphics. Take a breath — it's really just `F = m · a` dressed up for a multi-joint arm where bending your elbow changes how heavy your shoulder feels, and swinging one joint tugs on its neighbors.",
     sectionsBeforeSandbox: [
       {
-        heading: "Reading M(q)q̈ + C(q,q̇)q̇ + g(q) = τ in plain English",
+        heading: "Notation decoder: dots and matrices before the equation",
         paragraphs: [
-          "Think of this famous equation as an accountant's ledger for joint torque τ. On the right side is the torque your motors actually deliver. On the left side are the three physical jobs that torque has to pay for:",
+          "Physics papers use Newton's shorthand of putting tiny dots over letters to mean rates of change over time. Before touching the equation itself, let's translate every symbol into code variables you already know:",
         ],
         bullets: [
-          "M(q)q̈ — Inertia torque: accelerating the links. Notice M depends on q (the pose)! When an elbow stretches straight out, the shoulder's effective inertia M₁₁ spikes compared to when the elbow is tucked tight against the chest.",
-          "C(q,q̇)q̇ — Velocity coupling (Coriolis & centrifugal): forces that appear only when joints are already moving (q̇ ≠ 0). Spin around on an office chair and pull your arms inward: as inertia drops, you speed up — that's the same coupling.",
-          "g(q) — Gravity torque: the static load required just to keep the links from falling at the current pose q, even when velocity and acceleration are zero.",
+          "`q` — **Joint positions**: a plain array of all `N` joint angles right now, like `[shoulderRad, elbowRad]`.",
+          "`q̇` (read **\"q-dot\"**) — **Joint velocities**: how fast each joint is spinning (`rad/s`). Zero when still.",
+          "`q̈` (read **\"q-double-dot\"**) — **Joint accelerations**: how fast each joint is speeding up or slowing down (`rad/s²`).",
+          "`M(q)` — **Mass / inertia matrix** (`N×N`): the multi-joint upgrade of scalar mass `m`. Diagonal entry `M₁₁` is Joint 1's rotational inertia at pose `q`, while off-diagonal `M₁₂` captures the **reaction kick** Joint 2 throws onto Joint 1 when your elbow snaps!",
         ],
       },
       {
-        heading: "Why M(q) changes mid-reach",
+        heading: "Three physical jobs motor torque `τ` pays for",
         paragraphs: [
-          "When you tuck a heavy dumbbell tight against your shoulder, swinging your upper arm left and right feels quick and snappy. Extend your elbow straight out, and suddenly your shoulder has to move that same weight on a much longer radius.",
-          "Even on a 1-link arm, sliding a motor or payload closer to vs. farther from the shoulder changes M(q) dramatically. On a multi-link arm, bending the elbow literally moves the forearm's mass closer to or farther from the shoulder axis in real time.",
+          "Once you can read the dots, `M(q)q̈ + C(q,q̇)q̇ + g(q) = τ` becomes an itemized receipt for motor torque `τ`. Every newton-meter your motors produce goes toward three physical effects you can feel with your own body:",
+          "First, `M(q)q̈` accelerates the links — and notice `M` depends on pose `q`, because swinging your shoulder with your elbow tucked tight (`r` small) takes way less torque than swinging with your arm stretched straight out (`r` huge). Second, `C(q,q̇)q̇` bundles velocity-dependent **centrifugal** forces (the outward tug you feel riding a spinning merry-go-round) and **Coriolis** forces (the sideways push you feel if you pull a dumbbell inward toward your chest while spinning in an office chair). Third, `g(q)` is pure static gravity — the holding torque needed just so the arm doesn't flop down at pose `q`.",
         ],
       },
     ],
     sandboxPrompt:
-      "Use the Inertia & Swing Lab below as a concrete single-joint slice of M(q)q̈ = τ: treat the motor distance slider as your arm's effective reach r(q) changing as outer joints fold or extend, and watch how the required acceleration torque τ = I·α shifts while payload mass stays fixed.",
+      "Use the Inertia & Swing Lab below as a live slice of `M(q)q̈ = τ`: treat the radius slider as your outer elbow folding inward (`0.1 L`) vs. stretching straight out (`0.9 L`), changing `M(q)` in real time even though not a single gram of hardware was added.",
     sectionsAfterSandbox: [
       {
-        heading: "Forward dynamics vs. inverse dynamics",
+        heading: "Two ways to run the exact same equation in code",
         paragraphs: [
-          "Depending on which side of the equals sign you already know, the exact same equation runs in two opposite directions:",
-          "In inverse dynamics, you have a desired trajectory (q, q̇, q̈) and plug it into the left-hand side to solve immediately for the motor torques τ needed to pull it off. In forward dynamics — what physics engines like MuJoCo or Isaac Sim run at every timestep — you know the motor torques τ, invert M(q), and solve for the resulting joint accelerations q̈ to step the simulation forward.",
+          "Depending on whether you are controlling a real robot or writing a physics simulator, you solve the manipulator equation in two opposite directions.",
+          "**Inverse dynamics** asks the motion-control question: \"I know the smooth path `(q, qVel, qAcc)` I want the arm to follow — what torque bill `τ` must my motors pay right now?\" **Forward dynamics** asks the simulator's question: \"The motors just pushed with `torques` — what joint accelerations `qAcc` happen next?\" Rearranging the terms gives `qAcc = M(q)⁻¹ · (τ − C − g)`, which is literally `a = F_net / m` in matrix clothes:",
         ],
+        codeSnippet: {
+          language: "typescript",
+          caption: "Inverse dynamics (controller) vs. forward dynamics (simulator)",
+          code: `// 1. Inverse Dynamics: desired motion -> required motor torques
+function inverseDynamics(q: Vec, qVel: Vec, qAcc: Vec): Torques {
+  return add(mulMatVec(M(q), qAcc), C(q, qVel), g(q));
+}
+
+// 2. Forward Dynamics: applied motor torques -> resulting acceleration (a = F / m)
+function forwardDynamics(q: Vec, qVel: Vec, torques: Torques): JointAcc {
+  const netTorque = sub(torques, add(C(q, qVel), g(q)));
+  return solveLinear(M(q), netTorque); // computes M(q)^(-1) * (tau - C - g)
+}`,
+        },
       },
     ],
     mathTakeaway: {
-      title: "The manipulator equation of motion",
+      title: "The rigid-body manipulator equation",
       formula: "M(q) q̈  +  C(q, q̇) q̇  +  g(q)  =  τ",
       explanation:
-        "Total motor torque τ pays for accelerating pose-dependent inertia M(q)q̈, handling moving-frame centrifugal/Coriolis forces C(q,q̇)q̇, and holding up gravity g(q).",
+        "Total joint torque τ pays to accelerate pose-dependent inertia M(q)q̈, counteract spinning centrifugal/Coriolis coupling C(q,q̇)q̇, and hold up gravity g(q).",
+      symbolTable: [
+        { symbol: "q, q̇, q̈", meaning: "Vectors of `N` joint angles (`q`), speeds (`q-dot`), and accelerations (`q-double-dot`)" },
+        { symbol: "M(q)", meaning: "`N×N` symmetric mass/inertia matrix at pose `q` (diagonal = self-inertia, off-diagonal = cross-joint kicks)" },
+        { symbol: "C(q, q̇) q̇", meaning: "Centrifugal (outward spin pull) and Coriolis (moving-radius sideways push) torques" },
+        { symbol: "g(q)", meaning: "Gravity torque vector required to hold pose `q` stationary" },
+        { symbol: "τ", meaning: "Vector of motor torques applied at each joint (`N·m`)" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "A robot arm is holding completely still (q̇ = 0 and q̈ = 0) straight out to the side. Which terms in M(q)q̈ + C(q,q̇)q̇ + g(q) = τ are nonzero?",
+        "A robot arm is holding completely still (`q̇ = 0` and `q̈ = 0`) stretched straight out horizontally. Which terms in `M(q)q̈ + C(q,q̇)q̇ + g(q) = τ` are nonzero?",
       options: [
-        "Only M(q)q̈, because mass never disappears",
-        "Only g(q), because velocity and acceleration are both zero",
-        "Both C(q,q̇)q̇ and g(q), because the arm is stretched out",
+        "Only `M(q)q̈`, because link mass never disappears",
+        "Only `g(q)`, because joint speeds and accelerations are both zero",
+        "Both `C(q,q̇)q̇` and `g(q)`, because the arm is stretched out",
       ],
       correctIndex: 1,
       explanation:
-        "When q̇ = 0 and q̈ = 0, both the inertial acceleration term M(q)q̈ and the velocity coupling term C(q,q̇)q̇ vanish completely, leaving τ = g(q) to balance gravity.",
+        "When `q̇ = 0` and `q̈ = 0`, both the acceleration term `M(q)q̈` and the velocity-coupling term `C(q,q̇)q̇` multiply by zero and vanish, leaving `τ = g(q)` to balance gravity.",
     },
     modernRoboticsNote:
-      "Fast C++ rigid-body libraries like Pinocchio and MuJoCo compute inverse dynamics (RNEA) and forward dynamics (ABA) in microseconds, letting whole-body controllers and RL environments evaluate full multi-joint physics inside tight control loops.",
+      "C++ dynamics engines like Pinocchio and MuJoCo evaluate inverse dynamics via the **Recursive Newton-Euler Algorithm (RNEA)** and forward dynamics via the **Articulated-Body Algorithm (ABA)** in just a few microseconds — fast enough to run inside `1,000 Hz` whole-body control loops.",
   },
 
   "c4-m5": {
     moduleId: "c4-m5",
-    readTime: "7 min read",
+    readTime: "8 min read",
     intro:
-      "If you ask a stiff position controller to wipe a whiteboard, you're asking for trouble. Misjudge the wall's distance by two millimeters, and a stiff controller treats the wall like an error to crush — slamming motor current to maximum until either the marker snaps or the wrist faults out. Humans don't wipe tables by locking their joints like concrete; we keep our arm springy and let the surface guide our hand.",
+      "Ask a stiff position-controlled robot to wipe a whiteboard, and you are asking for broken parts. If the wall sits two millimeters closer than expected, a stiff PID loop treats the wall as an \"error\" and slams motor current to maximum trying to drive **through** the drywall. Humans never wipe tables by locking our joints like concrete — we brace beforehand and keep our wrist springy.",
     sectionsBeforeSandbox: [
       {
-        heading: "Feedforward: paying gravity before the error happens",
+        heading: "Feedforward vs. feedback: catching a heavy medicine ball",
         paragraphs: [
-          "The cleanest upgrade you can give any feedback controller is feedforward: instead of waiting for gravity to pull the arm down so PID can notice the error, you compute g(q) ahead of time and add it directly to the motor command.",
-          "Take that idea one step further and you get computed torque control: compute the full model τ_ff = M(q)q̈_des + C(q,q̇)q̇ + g(q) in feedforward, and let a gentle PD loop clean up whatever small friction or modeling errors remain. Because feedforward handles the heavy lifting, your feedback gains don't have to be brutally stiff anymore.",
+          "Imagine a friend tossing you a heavy medicine ball. You don't keep your arms limp, wait for the ball to yank your hands toward the floor, and react afterward — your brain tenses your biceps **just before impact** based on how heavy the ball looks. In software terms, **feedback** is reactive auto-scaling **after** CPU load spikes to 99%, while **feedforward** is pre-warming servers at 8:55 AM because you already know traffic hits at 9:00 AM.",
+          "Using Module 4.4's model, our controller can compute the exact gravity load `g(q)` ahead of time and feed that torque straight to the motors on every tick. Even better, **computed torque control** predicts the entire motion bill `τ_ff = M(q)q̈_des + C(q,q̇)q̇ + g(q)` proactively, leaving a gentle feedback loop to clean up only small modeling mismatches or unexpected bumps.",
         ],
       },
       {
-        heading: "Impedance control: programming a virtual spring and damper",
+        heading: "Why impedance control is named after a programmable spring",
         paragraphs: [
-          "Once gravity compensation holds the arm weightless in mid-air, what should happen if someone bumps the wrist or a table blocks the gripper? With impedance control, we stop commanding rigid positions and instead make the end-effector behave like a tunable virtual spring and shock absorber attached to the target:",
+          "Once feedforward `g(q)` makes the arm float weightlessly in mid-air, we can rethink contact completely. In physics, **mechanical impedance** simply describes how strongly a system resists being pushed when you move it — its springiness and damping. Instead of commanding a rigid target coordinate at all costs, **impedance control** programs the robot's hand to behave like a tunable 3D virtual spring (`K`) and shock absorber (`B`) tied to the target:",
         ],
         bullets: [
-          "When the path is clear, the virtual spring pulls the hand cleanly to the target.",
-          "When a rigid surface or human hand pushes in, the arm yields smoothly along the virtual spring instead of fighting at max torque.",
-          "Tuning stiffness K sets how firm the touch feels; tuning damping B keeps rebounds smooth and calm.",
+          "In open air, the virtual spring gently pulls the gripper right onto `x_target`.",
+          "When the gripper meets a table or human hand, it yields smoothly with a predictable, safe force proportional to deflection `(x_target − x)`.",
+          "You can shape stiffness per axis: stiff vertically (`Z`) to hold a full coffee mug level, yet soft horizontally (`X, Y`) so bumping a cabinet doesn't snap the handle.",
         ],
       },
     ],
     sandboxPrompt:
-      "In the Impedance Control Tester below, start in 'Stiff Position Control' and slide the virtual wall leftward into the target — watch the contact force vector spike into the danger zone. Then switch to 'Compliant Impedance Control' and dial K and B to feel how the arm yields gracefully with gentle, bounded force.",
+      "In the Impedance Control Tester below, start in **Stiff Position Control** and slide the virtual wall leftward into the target — watch the contact force arrow spike into the red danger zone. Then switch to **Compliant Impedance Control** and dial stiffness `K` and damping `B` to see the hand yield gently against the wall.",
     sectionsAfterSandbox: [
       {
-        heading: "Choosing stiffness for the task",
+        heading: "Bridging hand springs to joint motors with `J(q)ᵀ`",
         paragraphs: [
-          "Compliance doesn't mean floppy everywhere. When carrying a heavy tray across a room, you might dial K up high along vertical Z so the tray stays level, while keeping K soft along X and Y so bumping a doorframe doesn't spill anything. That directional stiffness — plus gravity compensation underneath — is what turns a rigid industrial robot into a safe collaborator.",
+          "Here is my favorite connection across the entire first four courses. Our virtual spring computes a desired 3D push force right at the hand: `F_hand = K · (x_target − x) − B · ẋ`, where `x` is the gripper's 3D position and `ẋ` is its 3D velocity. But motors live at the **joints**, not floating in 3D space — how do we turn a desired hand force `F_hand` into shoulder and elbow motor torques `τ`?",
+          "Back in Course 2, we saw that the **Jacobian transpose** `J(q)ᵀ` is the exact geometric lever-arm bridge that maps end-effector forces into joint torques (`τ_spring = J(q)ᵀ · F_hand`), without needing a single brittle matrix inverse! Add feedforward gravity `g(q)` underneath, and a complete task-space impedance controller fits in four clean lines of Python:",
         ],
+        codeSnippet: {
+          language: "python",
+          caption: "Task-space impedance control law using Course 2's Jacobian transpose",
+          code: `x, x_vel = forward_kinematics_and_vel(q, q_vel)
+f_hand = K @ (x_target - x) - B @ x_vel   # virtual 3D spring-damper at gripper
+tau_task = jacobian(q).T @ f_hand         # J(q)^T maps hand force -> joint torques
+tau_cmd = gravity_torque(q) + tau_task    # add feedforward gravity compensation`,
+        },
       },
     ],
     mathTakeaway: {
-      title: "Gravity-compensated impedance control",
-      formula: "τ = g(q) + J(q)ᵀ [ K (x_target − x) − B · ẋ ]",
+      title: "Gravity-compensated task-space impedance control",
+      formula: "τ = g(q)  +  J(q)ᵀ [ K (x_target − x) − B · ẋ ]",
       explanation:
-        "Gravity compensation g(q) cancels weight ahead of time, while the virtual spring K and damper B translate end-effector deflection into safe, bounded joint torques via Jᵀ.",
+        "Feedforward g(q) cancels the arm's own weight upfront, the bracket computes the virtual 3D spring-damper force F_hand at the gripper, and J(q)ᵀ converts that hand force directly into safe motor torques.",
+      symbolTable: [
+        { symbol: "g(q)", meaning: "Feedforward gravity torque holding the arm weightless at pose `q`" },
+        { symbol: "x_target, x", meaning: "Desired and current 3D gripper poses (`m`)" },
+        { symbol: "ẋ", meaning: "Current 3D gripper velocity (`x-dot`, in `m/s`)" },
+        { symbol: "K, B", meaning: "Virtual 3D stiffness (`N/m`) and damping (`N·s/m`) matrices" },
+        { symbol: "J(q)ᵀ", meaning: "Transpose of the geometric Jacobian — maps 3D hand forces to joint torques" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "A robot is trying to insert a snug peg into a chamfered hole that might be offset by 3 mm. Why does compliant impedance control beat stiff high-gain PID here?",
+        "A robot is inserting a snug metal peg into a **chamfered hole** (a hole with a slightly beveled, funnel-shaped rim) whose true center is offset by `3 mm`. Why does compliant impedance control succeed where stiff high-gain PID jams?",
       options: [
         "Impedance control ignores position targets completely",
-        "Lower lateral stiffness lets the hole's chamfer gently guide the peg in without building up huge jamming forces",
-        "Impedance control disables all motor encoders during contact",
+        "Moderate lateral stiffness lets the hole's beveled rim gently guide the peg sideways into alignment without building up huge jamming forces",
+        "Impedance control turns off all joint encoders during physical contact",
       ],
       correctIndex: 1,
       explanation:
-        "With moderate stiffness K, a 3 mm misalignment produces a small, safe lateral force instead of maxing out the actuators, allowing the physical chamfer geometry to slide the peg home.",
+        "With gentle lateral stiffness `K`, a `3 mm` offset creates only a light sideways spring force, allowing the beveled chamfer to slide the peg smoothly into the hole instead of binding at max motor torque.",
     },
     modernRoboticsNote:
-      "Virtually every modern contact-rich manipulation stack — from surgical arms to diffusion policies inserting USB plugs — runs an underlying impedance or operational-space controller with gravity compensation so learned trajectories stay safe during real physical contact.",
+      "Almost every contact-rich manipulation system — from surgical arms to **diffusion policies** (modern trajectory-generating AI models covered in Course 6) plugging in USB cables — runs an impedance controller with gravity compensation underneath so small vision errors stay gentle on real hardware.",
   },
 };
 

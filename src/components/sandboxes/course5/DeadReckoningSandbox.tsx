@@ -60,7 +60,7 @@ function simulateLoop(
     const straightSteps = 24;
     const turnSteps = 6;
     const ds = sideLen / straightSteps;
-    const dTurn = (Math.PI / 2) / turnSteps;
+    const dTurn = Math.PI / 2 / turnSteps;
     for (let side = 0; side < 4; side++) {
       for (let i = 0; i < straightSteps; i++) {
         trueIncrements.push({ ds, dTheta: 0 });
@@ -130,8 +130,7 @@ function simulateLoop(
     const nAng = randNormal() * noiseLevel * (1.2 * DEG);
 
     const dsMeas = Math.max(0, ds * slipFactor + (ds > 0 ? nDist : nDist * 0.25));
-    const dThetaMeas =
-      dTheta + gyroBiasRadPerStep + asymPull * ds + nAng;
+    const dThetaMeas = dTheta + gyroBiasRadPerStep + asymPull * ds + nAng;
 
     const eMid = eTheta + dThetaMeas * 0.5;
     ex += dsMeas * Math.cos(eMid);
@@ -260,31 +259,42 @@ export function DeadReckoningSandbox() {
     <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-xs">
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
-        <div
-          role="group"
-          aria-label="Loop trajectory shape"
-          className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
-        >
-          {(
-            [
-              { id: "square", label: "Square Loop" },
-              { id: "oval", label: "Oval Track" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setShape(item.id)}
-              aria-pressed={shape === item.id}
-              className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                shape === item.id
-                  ? "bg-[var(--brand-accent)] text-white"
-                  : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <div className="text-xs font-semibold text-[var(--ink-primary)]">
+              Dead Reckoning
+            </div>
+            <div className="text-[11px] text-[var(--ink-muted)]">
+              Navigating blind from wheel counts + rotation sensor
+            </div>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Drive path shape"
+            className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
+          >
+            {(
+              [
+                { id: "square", label: "Square Lap" },
+                { id: "oval", label: "Oval Track" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setShape(item.id)}
+                aria-pressed={shape === item.id}
+                className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                  shape === item.id
+                    ? "bg-[var(--brand-accent)] text-white"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <button
@@ -304,7 +314,7 @@ export function DeadReckoningSandbox() {
             viewBox="0 0 420 300"
             className="h-[290px] w-full select-none"
             role="img"
-            aria-label="Top-down trajectory comparing ground truth loop against dead-reckoned estimate"
+            aria-label={`Top-down path comparing true robot lap against dead-reckoning estimate with ${last.posErr.toFixed(2)} meters start-to-finish drift gap`}
           >
             {/* Reference World Axes at (0,0) */}
             <g opacity={0.45}>
@@ -324,7 +334,12 @@ export function DeadReckoningSandbox() {
                 stroke="var(--axis-y)"
                 strokeWidth={1.6}
               />
-              <circle cx={layout.originSvg.x} cy={layout.originSvg.y} r={2.5} fill="var(--ink-muted)" />
+              <circle
+                cx={layout.originSvg.x}
+                cy={layout.originSvg.y}
+                r={2.5}
+                fill="var(--ink-muted)"
+              />
             </g>
 
             {/* Ground truth path */}
@@ -345,7 +360,7 @@ export function DeadReckoningSandbox() {
               strokeDasharray="6 4"
             />
 
-            {/* Loop-closure gap vector */}
+            {/* Start-to-finish drift gap vector */}
             {last.posErr > 0.04 && (
               <line
                 x1={layout.trueEndSvg.x}
@@ -358,7 +373,7 @@ export function DeadReckoningSandbox() {
               />
             )}
 
-            {/* Start / True End marker */}
+            {/* Start / True Finish marker */}
             <circle
               cx={layout.startSvg.x}
               cy={layout.startSvg.y}
@@ -374,7 +389,7 @@ export function DeadReckoningSandbox() {
               fill="var(--ink-primary)"
               className="font-mono font-semibold"
             >
-              Start / True End
+              Start / True Finish
             </text>
 
             {/* Dead-reckoned final pose marker */}
@@ -393,7 +408,7 @@ export function DeadReckoningSandbox() {
               fill="var(--axis-x)"
               className="font-mono font-semibold"
             >
-              Est. End
+              Blind Est. Finish
             </text>
           </svg>
 
@@ -401,15 +416,15 @@ export function DeadReckoningSandbox() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-0.5 w-4 inline-block bg-[var(--axis-y)]" />
-                Ground truth
+                True path
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-0.5 w-4 inline-block border-t-2 border-dashed border-[var(--brand-accent)]" />
-                Dead reckoning
+                Dead reckoning (blind guess)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-0.5 w-4 inline-block border-t-2 border-dotted border-[var(--axis-x)]" />
-                Loop-closure gap
+                Start-to-finish drift gap
               </span>
             </div>
             <span className="font-mono">Path: {sim.totalDist.toFixed(1)} m</span>
@@ -420,14 +435,20 @@ export function DeadReckoningSandbox() {
         <div className="p-4 lg:col-span-5 space-y-4">
           <div className="space-y-3">
             <div>
-              <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="dr-slip" className="text-[var(--ink-secondary)]">
-                  Wheel radius / slip error (%)
+              <div className="mb-0.5 flex justify-between text-xs">
+                <label
+                  htmlFor="dr-slip"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Wheel Slip / Tire Size Error (%)
                 </label>
                 <span className="font-mono font-medium text-[var(--ink-primary)]">
                   {slipPct >= 0 ? `+${slipPct.toFixed(1)}%` : `${slipPct.toFixed(1)}%`}
                 </span>
               </div>
+              <p id="dr-slip-hint" className="mb-1 text-[11px] text-[var(--ink-muted)]">
+                Wheels spin slightly farther or shorter than encoders count
+              </p>
               <input
                 id="dr-slip"
                 type="range"
@@ -435,15 +456,19 @@ export function DeadReckoningSandbox() {
                 max={6}
                 step={0.5}
                 value={slipPct}
+                aria-describedby="dr-slip-hint"
                 onChange={(e) => setSlipPct(Number(e.target.value))}
                 className="w-full cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="dr-gyro" className="text-[var(--ink-secondary)]">
-                  IMU gyro bias (deg/s)
+              <div className="mb-0.5 flex justify-between text-xs">
+                <label
+                  htmlFor="dr-gyro"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Rotation Sensor Drift (IMU Gyro Bias)
                 </label>
                 <span className="font-mono font-medium text-[var(--ink-primary)]">
                   {gyroBiasDeg >= 0
@@ -451,6 +476,9 @@ export function DeadReckoningSandbox() {
                     : `${gyroBiasDeg.toFixed(1)}°/s`}
                 </span>
               </div>
+              <p id="dr-gyro-hint" className="mb-1 text-[11px] text-[var(--ink-muted)]">
+                Tiny constant spin error even at rest
+              </p>
               <input
                 id="dr-gyro"
                 type="range"
@@ -458,20 +486,27 @@ export function DeadReckoningSandbox() {
                 max={2.0}
                 step={0.1}
                 value={gyroBiasDeg}
+                aria-describedby="dr-gyro-hint"
                 onChange={(e) => setGyroBiasDeg(Number(e.target.value))}
                 className="w-full cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="dr-noise" className="text-[var(--ink-secondary)]">
-                  Sensor noise
+              <div className="mb-0.5 flex justify-between text-xs">
+                <label
+                  htmlFor="dr-noise"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Random Sensor Jitter (Noise)
                 </label>
                 <span className="font-mono font-medium text-[var(--ink-primary)]">
                   {noiseLevel.toFixed(2)}×
                 </span>
               </div>
+              <p id="dr-noise-hint" className="mb-1 text-[11px] text-[var(--ink-muted)]">
+                Moment-to-moment random bumps on each step
+              </p>
               <input
                 id="dr-noise"
                 type="range"
@@ -479,6 +514,7 @@ export function DeadReckoningSandbox() {
                 max={1.0}
                 step={0.05}
                 value={noiseLevel}
+                aria-describedby="dr-noise-hint"
                 onChange={(e) => setNoiseLevel(Number(e.target.value))}
                 className="w-full cursor-pointer"
               />
@@ -489,7 +525,7 @@ export function DeadReckoningSandbox() {
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 space-y-2">
             <div className="flex items-center justify-between">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                Cumulative Position Error
+                Accumulated Position Drift
               </p>
               <span className="font-mono text-[11px] text-[var(--ink-secondary)]">
                 0 – {errChart.maxT.toFixed(0)} s
@@ -500,7 +536,7 @@ export function DeadReckoningSandbox() {
               viewBox={`0 0 ${errChart.W} ${errChart.H}`}
               className="w-full h-[96px]"
               role="img"
-              aria-label="Cumulative dead-reckoning position error over time"
+              aria-label="Accumulated dead-reckoning position drift over time"
             >
               <line
                 x1={errChart.padL}
@@ -553,16 +589,20 @@ export function DeadReckoningSandbox() {
               <path d={errChart.linePath} fill="none" stroke="var(--axis-x)" strokeWidth={2} />
             </svg>
 
-            {/* Loop-Closure Drift Readout */}
+            {/* Start-to-Finish Drift Readout */}
             <div className="grid grid-cols-2 gap-2 font-mono text-xs pt-1">
               <div className="rounded bg-[var(--surface-card)] px-2.5 py-1.5">
-                <div className="text-[10px] text-[var(--ink-muted)]">Loop-Closure Drift</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  Start-to-Finish Drift Gap
+                </div>
                 <div className="font-semibold text-[var(--axis-x)]">
                   {last.posErr.toFixed(2)} m
                 </div>
               </div>
               <div className="rounded bg-[var(--surface-card)] px-2.5 py-1.5">
-                <div className="text-[10px] text-[var(--ink-muted)]">Heading Error</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  Final Heading Drift (Δθ)
+                </div>
                 <div className="font-semibold text-[var(--brand-accent)]">
                   {last.hdgErrDeg >= 0
                     ? `+${last.hdgErrDeg.toFixed(1)}°`
@@ -572,6 +612,13 @@ export function DeadReckoningSandbox() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Guided prompt footer */}
+      <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 px-4 py-2 text-xs text-[var(--ink-secondary)]">
+        <strong className="font-semibold text-[var(--ink-primary)]">What to try:</strong>{" "}
+        Set wheel slip and random noise to <span className="font-mono">0</span>, leaving only{" "}
+        <span className="font-mono">+0.7°/s</span> gyro bias — watch how a tiny constant spin error bends the entire path off course!
       </div>
     </div>
   );

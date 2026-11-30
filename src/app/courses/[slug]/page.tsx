@@ -205,21 +205,17 @@ async function CourseDetailContent({
             id="sandboxes-heading"
             className="text-xl font-bold tracking-tight text-[var(--ink-primary)]"
           >
-            Interactive sandboxes in Course {course.number}
+            Interactive browser labs in Course {course.number}
           </h2>
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Every sandbox mounts through{" "}
-            <code className="rounded bg-[var(--surface-code)] px-1.5 py-0.5 font-mono text-xs">
-              SandboxHost
-            </code>{" "}
-            so native Canvas widgets, reactive marimo notebooks, and 3D/WASM
-            simulators share the same lesson layout.
+            Experiment with each interactive lab right here to get a feel for
+            the geometry and behavior before reading the modules above.
           </p>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-8">
           {course.sandboxes.map((sandbox) => (
-            <SandboxHost key={sandbox.id} sandbox={sandbox} />
+            <SandboxHost key={sandbox.id} sandbox={sandbox} showDescription />
           ))}
         </div>
       </section>

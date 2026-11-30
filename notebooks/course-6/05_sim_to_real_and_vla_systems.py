@@ -27,12 +27,19 @@ def _(mo):
     mo.md(r"""
     # Module 6.5: Sim-to-Real Transfer & Hierarchical VLA Systems
 
-    Real hardware rarely matches your CAD mass, lab floor friction, or zero-delay simulator timing. Here we compare:
+    Real hardware rarely matches your CAD mass, lab floor friction, or zero-delay simulator timing (**Sim-to-Real** gap). Here we compare:
 
     - **Nominal Policy:** tuned strictly for `friction = 1.0x`, `mass = 1.0x`, `latency = 0 ms`.
-    - **Domain-Randomized (DR) Policy:** trained over wide physical ranges with an online history buffer that adapts to payload sag, traction limits, and sensor lag.
+    - **DR (*Domain-Randomized*) Policy:** trained over wide physical ranges with an online history buffer that adapts to payload sag, traction limits, and sensor lag.
 
-    Plus, in the exercise below, you can inspect how a **Hierarchical VLA Meta-Controller** stitches high-level language subgoals into that 50 Hz low-level skill.
+    Plus, in the exercise below, you can inspect how a **Hierarchical VLA** (*Vision-Language-Action*) meta-controller stitches slow semantic language subgoals into a fast 50 Hz low-level skill.
+
+    > **Interactive Model Note:** Rather than running a multi-gigabyte neural VLA or GPU physics binary in the browser, `simulate_transfer` runs an **instant analytical behavioral model** of delayed 2D dynamics, Coulomb traction slip, and online payload adaptation so every slider responds in real time in browser WASM.
+
+    ### Python & NumPy Decoder
+    - **Ring-buffer delay `idx = max(0, i - delay_steps)`:** Reading `x_hist[idx]` instead of `x_hist[i]` feeds the controller stale sensor data from `latency_ms` milliseconds ago — the #1 cause of real-world Sim-to-Real oscillation!
+    - **`np.sign(fx_cmd)`:** Returns `-1.0`, `0.0`, or `+1.0` (the direction of the requested horizontal force) when clamping push force at the floor's Coulomb traction limit `friction * mass * g`.
+    - **RMS (*Root-Mean-Square*) error `sqrt(mean(err**2))`:** Standard trajectory tracking metric in centimeters, mapped through a smooth logistic curve `100 / (1 + exp(...))` to estimate task success probability.
     """)
     return
 
@@ -52,7 +59,7 @@ def _(np):
         latency_ms: int = 28,
         duration: float = 2.4,
     ):
-        """Simulate hardware deployment under perturbed friction, payload mass, and latency."""
+        """Analytical behavioral model of Sim-to-Real transfer under friction, mass, and latency shifts."""
         dt = 0.002
         total_steps = int(round(duration / dt))
         delay_steps = int(round(latency_ms / 2))
@@ -212,29 +219,48 @@ def _(mo):
     ## Try this on your own
 
     1. **Find the Nominal latency cliff:** Sweep `latency_ms` from `0` to `60 ms` at `friction=1.0`, `mass=1.0` and print where `Nominal` drops below `70%` success vs. `Domain-Randomized`.
-    2. **Hierarchical VLA subgoal router:** Inspect the toy VLA meta-controller below that decomposes `"pick mug, clear bowl, place on coaster"` into slow semantic waypoints executed by the fast low-level tracker. Add a 4th subgoal `"retract home"` to the sequence!
+    2. **Hierarchical VLA subgoal router:** Inspect the 4-stage VLA meta-controller below (`approach_mug -> clear_bowl -> place_coaster -> retract_home`), where each semantic stage carries its own payload mass (`1.0x` empty gripper vs. `1.55x` holding a full mug!). Compare overall 4-stage compound success (`prod(stage_probs)`) between `Nominal` and `Domain-Randomized`!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    In multi-step manipulation, stage probabilities multiply (`P_all = P_1 * P_2 * P_3 * P_4`)! Even if a `Nominal` policy gets `~65%` on each individual stage, `0.65 ** 4 ≈ 18%` end-to-end task completion — which is why robust low-level DR skills (`>85%` per stage) are critical underneath a high-level VLA planner.
+    </details>
     """)
     return
 
 
 @app.cell
-def _(simulate_transfer):
+def _(np, simulate_transfer):
     # Exercise sandbox — edit and run!
-    print("Latency sweep at nominal friction=1.0x, mass=1.0x:")
+    # --- Exercise 1: Worked latency cliff sweep ---
+    print("[Ex 1] Latency sweep at nominal friction=1.0x, mass=1.0x:")
     for _lat in [0, 12, 24, 36, 48, 60]:
         _, _, _, _, _p_nom = simulate_transfer("Nominal", 1.0, 1.0, _lat)
         _, _, _, _, _p_dr = simulate_transfer("Domain-Randomized", 1.0, 1.0, _lat)
         print(f"  latency={_lat:2d} ms -> Nominal={_p_nom:5.1f}% | DR={_p_dr:5.1f}%")
 
-    # Toy Hierarchical VLA Meta-Controller: 2 Hz semantic subgoals -> 50 Hz low-level skill
+    # --- Exercise 2: 4-Stage Hierarchical VLA Meta-Controller (including retract_home!) ---
     _vla_subgoals = [
-        {"skill": "approach_mug", "target_xz": (0.35, 0.14)},
-        {"skill": "clear_bowl", "target_xz": (0.75, 0.38)},
-        {"skill": "place_coaster", "target_xz": (1.15, 0.05)},
+        {"skill": "approach_mug", "target_xz": (0.35, 0.14), "mass_x": 1.00},
+        {"skill": "clear_bowl", "target_xz": (0.75, 0.38), "mass_x": 1.35},
+        {"skill": "place_coaster", "target_xz": (1.15, 0.05), "mass_x": 1.35},
+        {"skill": "retract_home", "target_xz": (0.00, 0.25), "mass_x": 1.00},
     ]
-    print("\nHierarchical VLA Subgoal Plan:")
+    _slick_friction = 0.42  # Slick countertop + 36 ms camera/control lag — try tweaking!
+    print(f"\n[Ex 2] 4-Stage Hierarchical VLA Plan (friction={_slick_friction}x, latency=36 ms):")
+    _compound = {"Nominal": 1.0, "Domain-Randomized": 1.0}
     for _step_idx, _sg in enumerate(_vla_subgoals, start=1):
-        print(f"  Stage {_step_idx} [{_sg['skill']}]: subgoal={_sg['target_xz']}")
+        _p_n = simulate_transfer("Nominal", _slick_friction, _sg["mass_x"], 36)[4] / 100.0
+        _p_d = simulate_transfer("Domain-Randomized", _slick_friction, _sg["mass_x"], 36)[4] / 100.0
+        _compound["Nominal"] *= _p_n
+        _compound["Domain-Randomized"] *= _p_d
+        print(
+            f"  Stage {_step_idx} [{_sg['skill']:13s}] subgoal={_sg['target_xz']} (mass={_sg['mass_x']:.2f}x) "
+            f"-> Nominal={_p_n*100:5.1f}% | DR={_p_d*100:5.1f}%"
+        )
+    assert len(_vla_subgoals) == 4 and _compound["Domain-Randomized"] > _compound["Nominal"]
+    print(f"[Ex 2] End-to-end 4-stage success -> Nominal: {_compound['Nominal']*100:.1f}% | DR: {_compound['Domain-Randomized']*100:.1f}%")
     return
 
 

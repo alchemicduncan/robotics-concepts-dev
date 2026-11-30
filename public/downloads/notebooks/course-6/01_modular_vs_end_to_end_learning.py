@@ -27,11 +27,16 @@ def _(mo):
     mo.md(r"""
     # Module 6.1: Modular Pipelines vs. End-to-End Learning
 
-    Welcome to Course 6! In this notebook we compare three robot control architectures on a simple tabletop reach task when perception has noise and the target object gets bumped mid-motion:
+    Welcome to Course 6! In this notebook we compare three robot control architectures on a tabletop reach task when perception has noise and the target object gets bumped mid-motion:
 
     1. **Sense–Plan–Act (Open-Loop Modular):** detects the target once upfront, plans a straight trajectory, and tracks it blindly.
-    2. **Pure End-to-End Policy:** maps noisy observations directly to motor commands without a safety clamp or damped PD filter.
-    3. **Hybrid Hierarchical Stack:** uses a closed-loop 20 Hz visual policy on top of a damped IK/PD controller with table-clearance safety limits.
+    2. **Pure End-to-End Policy:** maps noisy observations directly to motor commands without a safety clamp or damped **PD** (*Proportional-Derivative*) filter.
+    3. **Hybrid Hierarchical Stack:** uses a closed-loop 20 Hz visual policy on top of a damped **IK/PD** (*Inverse Kinematics / PD*) controller with table-clearance safety limits.
+
+    ### Python & NumPy Decoder
+    - **`rng.normal(0.0, std_m, size=2)`:** Samples a 2D `[dx, dz]` Gaussian perception error vector on each camera frame.
+    - **`np.clip(vec, -0.85, 0.85)`:** Clamps both components of a 2D velocity/acceleration command inside safe hardware bounds.
+    - **`np.linalg.norm(path_arr[-1] - final_target) * 100.0`:** Computes Euclidean miss distance at the final timestep (`[-1]`) and converts meters to centimeters (`* 100`).
     """)
     return
 
@@ -178,8 +183,14 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Noise sweep across architectures:** Sweep `perception_noise_cm` from `0.0` to `8.0 cm` over 10 random seeds in the cell below and compare the mean final miss error of `Sense-Plan-Act` vs. `Hybrid Hierarchical`.
-    2. **Zero bump test:** Set `mid_episode_bump_cm = 0.0` and `perception_noise_cm = 0.0`. Does `Sense-Plan-Act` match or beat the others when the world matches its assumptions?
+    1. **Noise sweep across architectures:** Sweep `perception_noise_cm` from `0.0` to `8.0 cm` over 10 random seeds in the cell below and compare the mean final miss error of `Sense-Plan-Act`, `Pure End-to-End`, and `Hybrid Hierarchical`.
+    2. **Structured factory test (zero bump, zero noise):** Set `mid_episode_bump_cm = 0.0` and `perception_noise_cm = 0.0`. Does classic `Sense-Plan-Act` match or beat the closed-loop stacks when nothing moves unexpectedly?
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    Call `simulate_stack(_m, perception_noise_cm=0.0, mid_episode_bump_cm=0.0)` for all three modes. In a rigid cage where parts are bolted to exact fixtures (`noise = 0, bump = 0`), open-loop `Sense-Plan-Act` settles cleanly (`< 3 cm`) with **zero table collisions** (whereas `Pure End-to-End` still dips below `table_z` `16` times without a safety clamp)!
+    </details>
     """)
     return
 
@@ -187,6 +198,7 @@ def _(mo):
 @app.cell
 def _(np, plt, simulate_stack):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked perception noise sweep across 10 seeds ---
     _noises = [0.0, 2.0, 4.0, 6.0, 8.0]
     _modes_ex = ["Sense-Plan-Act", "Pure End-to-End", "Hybrid Hierarchical"]
     _fig_ex, _ax_ex = plt.subplots(figsize=(6.2, 3.6))
@@ -200,6 +212,15 @@ def _(np, plt, simulate_stack):
             ]
             _means.append(np.mean(_errs))
         _ax_ex.plot(_noises, _means, "-o", label=_m_ex)
+
+    # --- Exercise 2: Perfect-fixture check (zero noise, zero mid-episode bump) ---
+    print("[Ex 2] Ideal structured environment (noise=0 cm, bump=0 cm):")
+    _clean_errs = {}
+    for _m_clean in _modes_ex:
+        _, _, _err0, _viol0 = simulate_stack(_m_clean, perception_noise_cm=0.0, mid_episode_bump_cm=0.0)
+        _clean_errs[_m_clean] = _err0
+        print(f"  {_m_clean:20s} -> final miss = {_err0:.2f} cm | table collisions = {_viol0}")
+    assert _clean_errs["Sense-Plan-Act"] < 3.5
 
     _ax_ex.set_xlabel("Perception noise std (cm)")
     _ax_ex.set_ylabel("Mean final target error (cm)")

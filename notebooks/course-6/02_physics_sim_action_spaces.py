@@ -27,11 +27,16 @@ def _(mo):
     mo.md(r"""
     # Module 6.2: Physics Simulation & Action Space Selection
 
-    Modern GPU physics engines step **thousands of robots in parallel** inside vectorized arrays. Before training a policy in those worlds, you have to choose what the policy outputs:
+    Modern GPU physics engines (like Isaac Lab and MuJoCo MJX) step **thousands of robots in parallel** inside vectorized arrays. Before training a policy in those worlds, you have to choose what action space the policy outputs:
 
     - **Joint Space (`Δq`):** simple and fast, but tied to nominal joint angles from training.
-    - **Base Frame EEF (`Δx, Δy`):** routes through inverse kinematics, keeping Cartesian paths cleaner though world shifts still cause drift.
+    - **Base Frame EEF (`Δx, Δy`):** commands the **EEF** (*End-Effector* / gripper) through **IK** (*Inverse Kinematics*), keeping Cartesian paths cleaner though world shifts still cause drift.
     - **Wrist Frame (`Δx_w, Δy_w`):** moves relative to the gripper/camera's local axes — generalizing directly when the workbench moves.
+
+    ### Python & NumPy Decoder
+    - **Batched array shapes `(n_envs,)` & `(total_steps + 1, n_envs)`:** Instead of a `for env in range(n_envs)` loop, `t1` and `t2` are 1D arrays of length `n_envs` (one angle per robot), and `paths_x` has shape `(161, n_envs)` — row `t` holds all `n_envs` robots at step `t`, while column `_px[:, i]` slices robot `i`'s trajectory!
+    - **Discrete second-difference acceleration `paths_x[2:] - 2 * paths_x[1:-1] + paths_x[:-2]`:** Subtracting adjacent positions gives velocity `v[t] = x[t+1] - x[t]`. Subtracting adjacent velocities gives acceleration `v[t+1] - v[t] = x[t+2] - 2*x[t+1] + x[t]` across all `(159, n_envs)` steps at once!
+    - **`np.full(n_envs, val)`:** Creates a length-`n_envs` array filled with `val` (like `new Array(nEnvs).fill(val)` in TypeScript).
     """)
     return
 
@@ -74,12 +79,12 @@ def _(np):
         target = np.array([1.05 + table_shift, 0.28])
         base_goal = np.array([1.05 + 0.58 * table_shift, 0.28])
 
-        # Jitter initial EEF positions across parallel environments
+        # Jitter initial EEF positions across parallel environments -> shape: (n_envs,)
         start_x = 0.45 + rng.uniform(-0.06, 0.06, size=n_envs)
         start_y = 0.74 + rng.uniform(-0.06, 0.06, size=n_envs)
-        t1, t2 = solve_ik_batch(start_x, start_y)
-        v1 = np.zeros(n_envs)
-        v2 = np.zeros(n_envs)
+        t1, t2 = solve_ik_batch(start_x, start_y)  # (n_envs,), (n_envs,)
+        v1 = np.zeros(n_envs)                      # (n_envs,)
+        v2 = np.zeros(n_envs)                      # (n_envs,)
 
         q1_start, q2_start = t1.copy(), t2.copy()
         q1_nom, q2_nom = solve_ik_batch(
@@ -88,6 +93,7 @@ def _(np):
         q1_cmd, q2_cmd = t1.copy(), t2.copy()
 
         cam_rot = np.deg2rad(wrist_cam_misalign_deg)
+        # Trajectory buffers of shape (total_steps + 1, n_envs): axis 0 = time, axis 1 = env index
         paths_x = np.zeros((total_steps + 1, n_envs))
         paths_y = np.zeros((total_steps + 1, n_envs))
         x0, y0, _ = fk_batch(t1, t2)
@@ -134,8 +140,8 @@ def _(np):
             paths_x[step + 1] = nx
             paths_y[step + 1] = ny
 
-        err_cm = np.hypot(paths_x[-1] - target[0], paths_y[-1] - target[1]) * 100.0
-        # Discrete second-difference smoothness metric
+        err_cm = np.hypot(paths_x[-1] - target[0], paths_y[-1] - target[1]) * 100.0  # (n_envs,)
+        # Discrete second-difference acceleration: x[t+2] - 2*x[t+1] + x[t], shape (total_steps - 1, n_envs)
         d2x = paths_x[2:] - 2 * paths_x[1:-1] + paths_x[:-2]
         d2y = paths_y[2:] - 2 * paths_y[1:-1] + paths_y[:-2]
         avg_acc = np.mean(np.hypot(d2x, d2y))
@@ -215,7 +221,13 @@ def _(mo):
     ## Try this on your own
 
     1. **Benchmark vectorized throughput:** Run `rollout_vectorized("wrist", n_envs=512)` in the cell below and measure how many simulated robot steps per second pure NumPy achieves on your machine.
-    2. **Test wrist-camera miscalibration:** Pass `wrist_cam_misalign_deg=20.0` into `rollout_vectorized`. Does closed-loop feedback still reach the shifted mug, or does it spiral in?
+    2. **Test wrist-camera miscalibration:** Sweep `wrist_cam_misalign_deg` across `[0.0, 25.0, 65.0, 95.0]` in `rollout_vectorized("wrist", ...)`. Notice how closed-loop feedback tolerates moderate camera twist (`25°`) by spiraling inward, yet diverges once misalignment exceeds `~90°`!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    As long as `cos(wrist_cam_misalign_deg) > 0` (`|angle| < 90°`), each step still has a positive component toward the target (a contracting spiral). Once the camera is twisted past `90°`, `"forward"` in camera coordinates points *away* from the target!
+    </details>
     """)
     return
 
@@ -225,15 +237,21 @@ def _(rollout_vectorized):
     # Exercise sandbox — edit and run!
     import time as _time
 
+    # --- Exercise 1: Worked 512-environment vectorized speed benchmark ---
     _t0 = _time.perf_counter()
     _, _, _, _err512, _sm512 = rollout_vectorized("wrist", policy_hz=50, table_shift=0.25, n_envs=512)
     _dt_wall = _time.perf_counter() - _t0
     _total_sim_steps = 512 * 160
-    print(f"512 parallel envs x 160 steps = {_total_sim_steps:,} steps in {_dt_wall*1000:.1f} ms ({_total_sim_steps/_dt_wall:,.0f} steps/sec)")
-    print(f"Mean final error: {_err512:.2f} cm | Smoothness: {_sm512:.1f}/100")
+    print(f"[Ex 1] 512 parallel envs x 160 steps = {_total_sim_steps:,} steps in {_dt_wall*1000:.1f} ms ({_total_sim_steps/_dt_wall:,.0f} steps/sec)")
+    print(f"[Ex 1] Mean final error: {_err512:.2f} cm | Smoothness: {_sm512:.1f}/100")
 
-    _, _, _, _err_cal, _ = rollout_vectorized("wrist", table_shift=0.25, n_envs=16, wrist_cam_misalign_deg=20.0)
-    print(f"With 20 deg wrist camera error -> Mean final error: {_err_cal:.2f} cm")
+    # --- Exercise 2: Wrist-camera rotational miscalibration sweep ---
+    _cal_errs = {}
+    for _deg in [0.0, 25.0, 65.0, 95.0]:
+        _, _, _, _e_deg, _ = rollout_vectorized("wrist", table_shift=0.25, n_envs=16, wrist_cam_misalign_deg=_deg)
+        _cal_errs[_deg] = _e_deg
+        print(f"[Ex 2] Wrist camera twist = {_deg:4.1f}° -> Mean final error: {_e_deg:6.2f} cm")
+    assert _cal_errs[95.0] > _cal_errs[25.0]
     return
 
 

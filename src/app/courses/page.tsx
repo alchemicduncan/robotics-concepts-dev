@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { COURSES, TOTAL_MODULES, TOTAL_SANDBOXES } from "@/data/curriculum";
-import { RuntimeBadge } from "@/components/RuntimeBadge";
 import { CourseProgressBar } from "@/components/CourseProgressBar";
 import { markdownAlternates } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Curriculum",
-  description: `All ${COURSES.length} foundational courses, ${TOTAL_MODULES} modules, and ${TOTAL_SANDBOXES} interactive sandboxes for Robotics Concepts.`,
+  description: `All ${COURSES.length} beginner-friendly courses, ${TOTAL_MODULES} modules, and ${TOTAL_SANDBOXES} interactive browser labs for Robotics Concepts.`,
   alternates: markdownAlternates("/courses.md"),
 };
 
@@ -23,10 +22,11 @@ export default function CoursesIndexPage() {
           Six courses from coordinate frames to embodied AI
         </h1>
         <p className="text-base leading-relaxed text-[var(--ink-secondary)]">
-          {COURSES.length} courses · {TOTAL_MODULES} structured modules ·{" "}
-          {TOTAL_SANDBOXES} planned interactive sandboxes. Each course builds on
-          the spatial intuition from the ones before it, while keeping every
-          module self-contained enough to jump straight in.
+          {COURSES.length} courses · {TOTAL_MODULES} step-by-step modules ·{" "}
+          {TOTAL_SANDBOXES} interactive browser labs &amp; {TOTAL_MODULES}{" "}
+          companion Python notebooks. Written for software engineers and newer
+          coders (Python / TypeScript) — every new term and math symbol is
+          defined in plain English right where you meet it.
         </p>
       </div>
 
@@ -77,7 +77,7 @@ export default function CoursesIndexPage() {
 
               <p className="mt-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
                 <strong className="text-[var(--ink-primary)]">
-                  Why it matters today:
+                  Why it matters in practice:
                 </strong>{" "}
                 {course.whyItMatters}
               </p>
@@ -128,28 +128,43 @@ export default function CoursesIndexPage() {
 
               <div className="lg:col-span-4">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                  Interactive Sandboxes ({course.sandboxes.length})
+                  Interactive Labs ({course.sandboxes.length})
                 </h3>
                 <div className="mt-3 space-y-3">
-                  {course.sandboxes.map((sb) => (
-                    <div
-                      key={sb.id}
-                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50 p-3.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <RuntimeBadge runtime={sb.runtime} live={sb.implemented} />
-                        <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                          Mod {course.number}.{sb.moduleNumber}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-sm font-semibold text-[var(--ink-primary)]">
-                        {sb.title}
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                        {sb.description}
-                      </p>
-                    </div>
-                  ))}
+                  {course.sandboxes.map((sb) => {
+                    const mod = course.modules.find(
+                      (m) => m.number === sb.moduleNumber
+                    );
+                    const href = mod
+                      ? `/courses/${course.slug}/${mod.slug}`
+                      : `/courses/${course.slug}`;
+                    return (
+                      <Link
+                        key={sb.id}
+                        href={href}
+                        className="block rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50 p-3.5 transition-colors hover:border-[var(--border-strong)]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                            />
+                            Interactive Lab
+                          </span>
+                          <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                            Mod {course.number}.{sb.moduleNumber}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-sm font-semibold text-[var(--ink-primary)]">
+                          {sb.title}
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                          {sb.description}
+                        </p>
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
             </div>

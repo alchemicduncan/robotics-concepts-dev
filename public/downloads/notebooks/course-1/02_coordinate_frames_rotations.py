@@ -28,6 +28,12 @@ def _(mo):
     # Module 1.2: Coordinate Frames & Visual 2×2 Rotations
 
     A 2×2 rotation matrix isn't an arbitrary table of trig numbers — its two columns are literally the coordinates of the robot's local **X** and **Y** axes drawn inside the room.
+
+    ### Python & NumPy Decoder
+    - **`A @ B` vs. `A * B`:** In NumPy, `@` is **matrix multiplication / dot product** (`R @ p` rotates vector `p` by matrix `R`), whereas `*` multiplies arrays element-by-element!
+    - **`.T` (Transpose):** Swaps rows and columns (`R.T[i, j] == R[j, i]`). Because pure rotations preserve lengths and right angles (an *orthogonal* matrix), **`R.T` is the exact reverse rotation** — rotating by `+θ` and then multiplying by `R.T` undoes the turn!
+    - **`np.eye(2)`:** Creates the 2×2 **identity matrix** `[[1.0, 0.0], [0.0, 1.0]]` — the `"1"` of matrix multiplication (`np.eye(2) @ p` leaves `p` unchanged).
+    - **Marimo `_variable` reminder:** Leading underscores (like `_R` or `_fig`) keep variables private to a single cell so marimo's reactive graph stays collision-free.
     """)
     return
 
@@ -37,16 +43,22 @@ def _(np):
     def rotation_matrix_2d(theta_rad):
         """Return the 2x2 rotation matrix whose columns are local X and local Y."""
         c, s = np.cos(theta_rad), np.sin(theta_rad)
+        # Column 0 = [cos(θ), sin(θ)] (robot's forward X axis in room coords)
+        # Column 1 = [-sin(θ), cos(θ)] (robot's left Y axis in room coords)
         return np.array([[c, -s], [s, c]], dtype=float)
 
     def world_to_robot(p_world, robot_xy, theta_rad):
         """Express a world-frame 2D point in the robot's local coordinate frame."""
         R = rotation_matrix_2d(theta_rad)
+        # 1) Subtract robot origin to get the offset vector in room coordinates
+        # 2) Multiply by R.T (inverse rotation) to project onto the robot's local X/Y axes
         return R.T @ (np.asarray(p_world, dtype=float) - np.asarray(robot_xy, dtype=float))
 
     def robot_to_world(p_robot, robot_xy, theta_rad):
         """Map a robot-local 2D point back into room (world) coordinates."""
         R = rotation_matrix_2d(theta_rad)
+        # 1) Rotate local offset into room orientation with R @ p_robot
+        # 2) Add the robot's room position
         return np.asarray(robot_xy, dtype=float) + R @ np.asarray(p_robot, dtype=float)
 
     return robot_to_world, rotation_matrix_2d, world_to_robot
@@ -125,28 +137,42 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Verify orthogonality:** Check that `R.T @ R` equals the 2×2 identity matrix for any heading angle you pick.
-    2. **Transform a LiDAR scan:** Given 5 obstacle detections measured in the robot's local frame, convert all 5 into room coordinates using `robot_to_world`.
+    1. **Verify orthogonality:** Check that `R.T @ R` equals the 2×2 identity matrix `np.eye(2)` for any heading angle you pick.
+    2. **Transform a LiDAR scan (and round-trip check):** Given 5 obstacle detections from a **LiDAR** (*Light Detection and Ranging* laser scanner) in the robot's local frame, convert all 5 into room coordinates using `robot_to_world`, then pass them back through `world_to_robot` to verify you recover the exact original scan!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    Loop over `_world_pts` with a list comprehension `[world_to_robot(pt, _robot_pose_xy, _angle) for pt in _world_pts]`, wrap in `np.array(...)`, and check `np.allclose(_roundtrip_pts, _lidar_points_robot)`.
+    </details>
     """)
     return
 
 
 @app.cell
-def _(np, robot_to_world, rotation_matrix_2d):
+def _(np, robot_to_world, rotation_matrix_2d, world_to_robot):
     # Exercise sandbox — edit and run!
-    _angle = np.deg2rad(42.0)
+    # --- Exercise 1: Worked orthogonality check ---
+    _angle = np.deg2rad(42.0)  # Try any angle, e.g. -137.5 degrees!
     _R_check = rotation_matrix_2d(_angle)
-    assert np.allclose(_R_check.T @ _R_check, np.eye(2))
+    _prod = _R_check.T @ _R_check
+    assert np.allclose(_prod, np.eye(2))
+    print("[Ex 1] R.T @ R =\n", np.round(_prod, 6))
 
-    lidar_points_robot = np.array([
+    # --- Exercise 2: LiDAR scan local -> world -> local round-trip ---
+    _robot_pose_xy = [0.8, 0.5]
+    _lidar_points_robot = np.array([
         [0.8, 0.0],
         [0.9, 0.25],
         [1.1, -0.3],
         [0.6, 0.5],
         [1.4, 0.1],
     ])
-    _world_pts = np.array([robot_to_world(pt, [0.8, 0.5], _angle) for pt in lidar_points_robot])
-    print("Converted LiDAR points in Room Frame:\n", np.round(_world_pts, 3))
+    _world_pts = np.array([robot_to_world(pt, _robot_pose_xy, _angle) for pt in _lidar_points_robot])
+    _roundtrip_pts = np.array([world_to_robot(pt, _robot_pose_xy, _angle) for pt in _world_pts])
+    assert np.allclose(_roundtrip_pts, _lidar_points_robot)
+    print("[Ex 2] Converted LiDAR points in Room Frame:\n", np.round(_world_pts, 3))
+    print("[Ex 2] Max round-trip error back to Robot Frame:", float(np.max(np.abs(_roundtrip_pts - _lidar_points_robot))))
     return
 
 

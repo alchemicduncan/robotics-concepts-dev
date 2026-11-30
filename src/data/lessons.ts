@@ -1,4 +1,14 @@
-import { COURSE_1_LESSONS, type LessonContent } from "./course1Lessons";
+export type {
+  LessonCodeSnippet,
+  LessonContent,
+  LessonSection,
+  MathSymbolEntry,
+  MathTakeaway,
+  QuickCheckQuestion,
+} from "./lessonTypes";
+
+import type { LessonContent } from "./lessonTypes";
+import { COURSE_1_LESSONS } from "./course1Lessons";
 import { COURSE_2_LESSONS } from "./course2Lessons";
 import { COURSE_3_LESSONS } from "./course3Lessons";
 import { COURSE_4_LESSONS } from "./course4Lessons";

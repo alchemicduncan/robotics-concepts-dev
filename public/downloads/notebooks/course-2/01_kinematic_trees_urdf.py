@@ -30,7 +30,13 @@ def _(mo):
 
     Welcome to **Course 2**! In Course 1, every robot was a single chain of links connected end to end. Real quadrupeds, humanoids, and mobile manipulators branch outward from a root torso into multiple limbs and sensor mounts.
 
-    In this notebook, you'll parse real **URDF XML** strings into a parent→child kinematic tree, apply joint `<origin>` offsets and `<limit>` clamps, and evaluate forward kinematics across every branch simultaneously.
+    In this notebook, you'll parse real **URDF** (*Unified Robot Description Format* — the standard XML robot description used in ROS, MuJoCo, and Isaac Sim) into a parent→child kinematic tree, apply joint `<origin>` offsets and `<limit>` clamps, and evaluate **Forward Kinematics (FK)** across every branch simultaneously.
+
+    ### Python & NumPy Decoder
+    - **URDF tags (`<link>`, `<joint>`, `xyz`, `rpy`):** `<link>` names a rigid body; `<joint>` connects a `<parent>` link to a `<child>` link with a 3D shift `xyz="dx dy dz"` (meters) and orientation `rpy="roll pitch yaw"` (radians).
+    - **`xml.etree.ElementTree as ET`:** Python's built-in DOM-like XML parser (`ET.fromstring(xml)` parses an XML string; `.findall("joint")` acts like `querySelectorAll("joint")` in JS/TS).
+    - **Recursive DFS (*Depth-First Search*):** `dfs(parent_name)` in `tree_fk_2d` walks from the root torso out to every limb tip, propagating parent poses to all child branches.
+    - **`np.clip(raw_q, lower, upper)`:** Clamps a requested joint angle into the mechanical `<limit lower="..." upper="..."/>` range (just like `Math.min(Math.max(q, lower), upper)`).
     """)
     return
 
@@ -248,7 +254,13 @@ def _(mo):
     ## Try this on your own
 
     1. **Add a 3rd branch (head/camera mast):** In the cell below, inject an extra `<joint name="camera_mount" type="fixed">` and `<link name="camera_head"/>` onto the `"torso"` of the quadruped URDF, then run `parse_urdf_tree` and `tree_fk_2d` to inspect its world coordinates.
-    2. **Trigger a joint limit clamp:** Pass `{"shoulder": np.deg2rad(160)}` into `tree_fk_2d` on the arm URDF and check which edges return `clamped == True`.
+    2. **Trigger a joint limit clamp:** Pass `{"shoulder": np.deg2rad(160)}` into `tree_fk_2d` on the `"arm"` URDF (`limit upper="2.4"` rad ≈ `137.5°`) and list which joint names report `clamped == True`.
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    Parse `build_urdf_xml("arm")` with `parse_urdf_tree`, then call `tree_fk_2d(_arm_root, _arm_cm, {"shoulder": np.deg2rad(160), "elbow": np.deg2rad(45)})`. Each tuple in `_arm_edges` has the form `(parent, child, joint_name, was_clamped)` — filter with `[jname for _, _, jname, clamped in _arm_edges if clamped]`!
+    </details>
     """)
     return
 
@@ -256,6 +268,7 @@ def _(mo):
 @app.cell
 def _(build_urdf_xml, np, parse_urdf_tree, tree_fk_2d):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked 3rd branch (camera_head) on quadruped ---
     _base_xml = build_urdf_xml("quadruped", link_length=0.40)
     _extra = """  <joint name="camera_mount" type="fixed">
     <parent link="torso"/>
@@ -267,7 +280,15 @@ def _(build_urdf_xml, np, parse_urdf_tree, tree_fk_2d):
     _custom_xml = _base_xml.replace("</robot>", _extra)
     _r, _lks, _jts, _cm = parse_urdf_tree(_custom_xml)
     _poses, _edges = tree_fk_2d(_r, _cm, {"rear_hip": np.deg2rad(-60), "front_hip": np.deg2rad(-60)})
-    print(f"Parsed {len(_lks)} links; camera_head pose = {_poses['camera_head']}")
+    print(f"[Ex 1] Parsed {len(_lks)} links; camera_head (x, z, pitch) = {np.round(_poses['camera_head'], 3)}")
+
+    # --- Exercise 2: Trigger & inspect URDF <limit> clamping ---
+    _test_shoulder_deg = 160.0  # Try 100.0 (inside 2.4 rad = 137.5° limit) vs 160.0 (clamped!)
+    _arm_root, _, _, _arm_cm = parse_urdf_tree(build_urdf_xml("arm"))
+    _arm_poses, _arm_edges = tree_fk_2d(_arm_root, _arm_cm, {"shoulder": np.deg2rad(_test_shoulder_deg), "elbow": np.deg2rad(45.0)})
+    _clamped_joints = [_jname for _, _, _jname, _was_clamped in _arm_edges if _was_clamped]
+    print(f"[Ex 2] Requested shoulder={_test_shoulder_deg}° -> Clamped joints: {_clamped_joints}")
+    assert "shoulder" in _clamped_joints
     return
 
 

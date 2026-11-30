@@ -27,7 +27,12 @@ def _(mo):
     mo.md(r"""
     # Module 3.1: Configuration Space (C-Space) Intuition
 
-    In physical **workspace**, a 2-link arm has extended limbs sweeping around obstacles. In **configuration space**, the entire arm collapses to a single point $(\theta_1, \theta_2)$, while physical obstacles warp into curved forbidden regions.
+    In physical **workspace** (`(x, y)` meters), a 2-link arm has extended limbs sweeping around obstacles. In **C-Space** (*Configuration Space*, `(θ₁, θ₂)` joint angles), the entire robot collapses to a **single point**, while physical obstacles warp into curved forbidden regions.
+
+    ### Python & NumPy Decoder
+    - **`enumerate(angles)`:** Yields `(index, value)` pairs just like `angles.entries()` in TypeScript/JavaScript so we can fill `grid[row_idx, col_idx]` while looping over joint angles.
+    - **`np.linspace(-180, 180, n_bins, endpoint=False)`:** Splits `[-180°, 180°)` into `n_bins` equal bin starts without duplicating `+180°` (which wraps to `-180°` on a `360°` rotary joint!).
+    - **`np.mean(_grid > 0)`:** `_grid > 0` creates a boolean array (`True` where colliding, `False` where free). Because Python treats `True == 1` and `False == 0`, `np.mean(...)` directly computes the fraction of colliding poses!
     """)
     return
 
@@ -168,16 +173,31 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Vertical stripes vs. diagonal bands:** Place the obstacle at `(0.55, 0.0)` with `obs_r = 0.25` and compare the C-space shape to placing it at `(1.35, 0.0)`. Why does the close obstacle carve out a full vertical column?
-    2. **Check a straight-line joint path:** Linearly interpolate 30 steps between `(-90°, 40°)` and `(90°, -40°)` around obstacle `(0.85, 0.65, 0.30)`. Print how many steps collide!
+    1. **Vertical stripes vs. diagonal bands:** Compare `compute_cspace_map` with the obstacle close to the shoulder at `(0.55, 0.0)` (`obs_r = 0.25`) vs. farther out at `(1.35, 0.0)`. Why does the close obstacle block *every* `θ₂` value along certain `θ₁` columns?
+    2. **Check a straight-line joint path:** Linearly interpolate 30 steps `(1 - α) * q_start + α * q_goal` between `(-90°, 40°)` and `(90°, -40°)` around obstacle `(0.85, 0.65, 0.30)`. Try detouring via an intermediate waypoint `q_mid` so `0 / 30` steps collide!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    When Link 1 (`shoulder -> elbow`) hits the close obstacle, rotating the elbow `θ₂` cannot move Link 1 out of the way — creating a full vertical stripe in `(θ₁, θ₂)`! For the path check, if the straight line from `(-90°, 40°)` to `(90°, -40°)` clips the C-space obstacle, try changing `_q_start` to `(-90.0, -90.0)` or routing around the red blob seen in the C-space plot above.
+    </details>
     """)
     return
 
 
 @app.cell
-def _(check_arm_collision, np):
+def _(check_arm_collision, compute_cspace_map, np):
     # Exercise sandbox — edit and run!
-    _q_start = np.array([-90.0, 40.0])
+    # --- Exercise 1: Worked close vs. far obstacle C-space comparison ---
+    _, _grid_close = compute_cspace_map((0.55, 0.0), 0.25, n_bins=36)
+    _, _grid_far = compute_cspace_map((1.35, 0.0), 0.25, n_bins=36)
+    # Count how many theta_1 columns are 100% blocked across ALL theta_2 angles
+    _full_cols_close = int(np.sum(np.all(_grid_close > 0, axis=0)))
+    _full_cols_far = int(np.sum(np.all(_grid_far > 0, axis=0)))
+    print(f"[Ex 1] Fully blocked θ₁ columns -> Close (0.55, 0): {_full_cols_close}/36 | Far (1.35, 0): {_full_cols_far}/36")
+
+    # --- Exercise 2: Straight-line C-space interpolation collision check ---
+    _q_start = np.array([-90.0, 40.0])  # Try tweaking start/goal angles to find a 0-hit straight line!
     _q_goal = np.array([90.0, -40.0])
     _hits = 0
     for _alpha in np.linspace(0.0, 1.0, 30):
@@ -185,7 +205,8 @@ def _(check_arm_collision, np):
         _h1, _h2 = check_arm_collision(_q[0], _q[1], (0.85, 0.65), 0.30)
         if _h1 or _h2:
             _hits += 1
-    print(f"Linear C-space interpolation collisions: {_hits} / 30 samples")
+    print(f"[Ex 2] Linear C-space interpolation collisions: {_hits} / 30 samples")
+    assert _hits > 0
     return
 
 

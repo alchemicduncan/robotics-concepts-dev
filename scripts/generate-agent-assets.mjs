@@ -142,6 +142,16 @@ function buildModuleMarkdown(course, mod) {
         for (const b of sec.bullets) lines.push(`- ${b}`);
         lines.push("");
       }
+      if (sec.codeSnippet) {
+        lines.push(
+          `**${sec.codeSnippet.caption}**`,
+          "",
+          `\`\`\`${sec.codeSnippet.language}`,
+          sec.codeSnippet.code,
+          "```",
+          ""
+        );
+      }
     }
 
     if (sandbox) {
@@ -158,6 +168,20 @@ function buildModuleMarkdown(course, mod) {
     for (const sec of lesson.sectionsAfterSandbox) {
       lines.push(`## ${sec.heading}`, "");
       for (const p of sec.paragraphs) lines.push(p, "");
+      if (sec.bullets?.length) {
+        for (const b of sec.bullets) lines.push(`- ${b}`);
+        lines.push("");
+      }
+      if (sec.codeSnippet) {
+        lines.push(
+          `**${sec.codeSnippet.caption}**`,
+          "",
+          `\`\`\`${sec.codeSnippet.language}`,
+          sec.codeSnippet.code,
+          "```",
+          ""
+        );
+      }
     }
 
     if (lesson.mathTakeaway) {
@@ -171,6 +195,13 @@ function buildModuleMarkdown(course, mod) {
         lesson.mathTakeaway.explanation,
         ""
       );
+      if (lesson.mathTakeaway.symbolTable?.length) {
+        lines.push("### Symbol Decoder", "");
+        for (const entry of lesson.mathTakeaway.symbolTable) {
+          lines.push(`- \`${entry.symbol}\`: ${entry.meaning}`);
+        }
+        lines.push("");
+      }
     }
 
     const q = lesson.checkYourIntuition;

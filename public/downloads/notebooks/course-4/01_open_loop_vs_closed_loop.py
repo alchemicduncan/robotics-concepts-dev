@@ -27,7 +27,12 @@ def _(mo):
     mo.md(r"""
     # Module 4.1: Open-Loop vs. Closed-Loop Feedback
 
-    Welcome to **Module 4.1**. Here we simulate a real gravity-loaded single-link robot arm to see why blind open-loop motor torques sag when the payload changes or someone bumps the link — and how closing a feedback loop with an error signal fixes it.
+    Welcome to **Module 4.1**. Here we simulate a gravity-loaded single-link robot arm to see why blind **open-loop** motor torques sag when the payload changes or someone bumps the link — and how closing a **PD** (*Proportional-Derivative*) feedback loop with an error signal (`err = target - theta`) fixes it.
+
+    ### Python & NumPy Decoder
+    - **PD Control (`kp * err - kd * omega`):** `kp * err` acts like a virtual spring pulling toward `target_rad`, while `-kd * omega` acts like a viscous shock absorber opposing angular speed `omega` so the arm doesn't oscillate forever.
+    - **What is `RK2` (*2nd-order Runge-Kutta / midpoint physics step*)?** Stepping across `dt` using only the starting acceleration `alpha` (plain Euler integration) systematically drifts on curved dynamics. Instead, `RK2` takes a **half-step** to `t + 0.5 * dt` (`theta_mid, omega_mid`), evaluates the forces *at the midpoint*, and uses `alpha_mid` to step cleanly across the full `dt`!
+    - **`np.clip(tau, -40.0, 40.0)`:** Models real actuator saturation — no physical motor can supply more than its peak torque (`±40 N·m`).
     """)
     return
 
@@ -82,7 +87,8 @@ def _(np):
             tau_grav = m_total * g * length * np.cos(theta)
             alpha = (tau_motor - tau_grav - b_viscous * omega + tau_dist) / inertia
 
-            # Midpoint (RK2) step
+            # Midpoint (RK2) physics step over dt:
+            # 1) Peek halfway across the timestep (0.5 * dt) using current slope (omega, alpha)
             theta_mid = theta + 0.5 * dt * omega
             omega_mid = omega + 0.5 * dt * alpha
             if mode == "open":
@@ -92,6 +98,7 @@ def _(np):
             tau_grav_mid = m_total * g * length * np.cos(theta_mid)
             alpha_mid = (tau_mid - tau_grav_mid - b_viscous * omega_mid + tau_dist) / inertia
 
+            # 2) Use that midpoint velocity & acceleration to advance the full dt accurately
             theta += dt * omega_mid
             omega += dt * alpha_mid
 
@@ -165,7 +172,13 @@ def _(mo):
     ## Try this on your own
 
     1. **Payload mismatch test:** Run `simulate_open_vs_closed` with `payload_extra_kg=0.5` in both `"open"` and `"closed"` modes (no poke) and compare their final steady-state angles.
-    2. **Gain vs. droop curve:** Sweep `kp` from `5` to `60` in `"closed"` mode with `payload_extra_kg=0.0` and plot the steady-state error `25.0 - thetas[-1]` vs. `kp`.
+    2. **Gain vs. droop curve:** Sweep `kp` from `5` to `60` in `"closed"` mode with `payload_extra_kg=0.0` and verify why pure PD control (`ki = 0`) shrinks steady-state gravity droop `25.0° - θ_final` like `1 / kp` — getting closer and closer to `0°`, yet never *quite* reaching exact zero until Module 4.2 adds an Integral term or Module 4.5 adds Gravity Feedforward!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    At rest (`omega = 0`), a pure PD controller outputs `tau = kp * (target_rad - theta_final)`. To hold up a non-zero gravity torque `tau_grav`, `target_rad - theta_final` *must* equal `tau_grav / kp`! Try increasing `_kp_vals` up to `120` in the cell below and watch `_errs[-1]` halve again.
+    </details>
     """)
     return
 
@@ -173,21 +186,25 @@ def _(mo):
 @app.cell
 def _(np, plt, simulate_open_vs_closed):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked payload mismatch test ---
     _, _th_open, _ = simulate_open_vs_closed(mode="open", payload_extra_kg=0.5, disturbance_poke=False)
     _, _th_closed, _ = simulate_open_vs_closed(mode="closed", kp=30.0, payload_extra_kg=0.5, disturbance_poke=False)
-    print(f"With +0.5 kg payload -> Open-loop settled at {_th_open[-1]:.1f}°, Closed-loop at {_th_closed[-1]:.1f}°")
+    print(f"[Ex 1] With +0.5 kg payload -> Open-loop settled at {_th_open[-1]:.1f}°, Closed-loop at {_th_closed[-1]:.1f}° (target +25.0°)")
 
-    _kp_vals = np.linspace(5, 60, 12)
+    # --- Exercise 2: Proportional gain Kp vs. steady-state gravity droop ---
+    _kp_vals = np.linspace(5, 60, 12)  # Try changing 60 -> 120!
     _errs = []
     for _kp in _kp_vals:
         _, _th_sweep, _ = simulate_open_vs_closed(mode="closed", kp=float(_kp), kd=3.5, disturbance_poke=False)
         _errs.append(25.0 - _th_sweep[-1])
+    assert _errs[-1] < _errs[0]
+    print(f"[Ex 2] Steady-state droop at Kp=5: {_errs[0]:.2f}°  ->  at Kp={_kp_vals[-1]:.0f}: {_errs[-1]:.2f}°")
 
     _fig_ex, _ax_ex = plt.subplots(figsize=(6, 3.4))
     _ax_ex.plot(_kp_vals, _errs, "-o", color="#2563eb")
     _ax_ex.set_xlabel("Proportional Gain Kp")
     _ax_ex.set_ylabel("Steady-State Droop (deg)")
-    _ax_ex.set_title("Exercise: Higher Kp Shrinks Gravity Droop")
+    _ax_ex.set_title("Exercise: Higher Kp Shrinks Gravity Droop (~ 1/Kp)")
     _ax_ex.grid(True, alpha=0.25)
     _fig_ex
     return

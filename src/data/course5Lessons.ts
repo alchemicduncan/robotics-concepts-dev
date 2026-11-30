@@ -1,291 +1,374 @@
-import type { LessonContent } from "./course1Lessons";
+import type { LessonContent } from "./lessonTypes";
 
 export const COURSE_5_LESSONS: Record<string, LessonContent> = {
   "c5-m1": {
     moduleId: "c5-m1",
-    readTime: "6 min read",
+    readTime: "7 min read",
     intro:
-      "If you close your eyes and try to walk a square around your living room — ten steps forward, turn ninety degrees, repeat — you'll almost never land back on the exact rug corner you started from. Even if you swear you turned cleanly and kept a steady stride, tiny missteps pile up. Robots hit that exact same wall the moment they try to navigate using only their internal sensors.",
+      "Close your eyes and try walking a clean square around your living room — ten steps forward, ninety-degree turn, four times in a row. Even if you swear your stride stayed steady, you'll almost never finish on the exact corner of the rug where you started. Mobile robots hit that exact wall the first time they rely on **odometry** (estimating how far you've traveled by counting wheel turns or motion steps, just like a car's odometer).",
     sectionsBeforeSandbox: [
       {
-        heading: "Looking inward vs. looking outward",
+        heading: "Proprioceptive (inward) vs. exteroceptive (outward) sensors",
         paragraphs: [
-          "Robot sensors split cleanly into two camps. Proprioceptive sensors measure what is happening inside the robot's own body: wheel encoders count motor shaft rotations, and an Inertial Measurement Unit (IMU) measures linear acceleration and angular turning rate. They are fast, cheap, and work in pitch darkness or thick dust.",
-          "Exteroceptive sensors look outward at the world around the robot: 2D/3D LiDAR shoots laser pulses to time wall reflections, depth cameras estimate pixel distances, and downward-facing optical flow cameras track floor texture passing underneath. They anchor the robot to real landmarks instead of its own guesses.",
+          "Every sensor on a robot falls into one of two camps. **Proprioceptive sensors** measure what is happening **inside** the robot's own body: wheel encoders count shaft clicks, and an **Inertial Measurement Unit (IMU)** measures 3D linear acceleration plus spinning rate. They run fast (`200–1,000 Hz`), cost pennies, and never care if the lights go out.",
+          "**Exteroceptive sensors** look **outward** at the surrounding world: 2D/3D LiDAR times laser reflections off walls, depth cameras measure pixel range, and downward-facing **optical flow** cameras watch floor grain slide past underneath — the exact way a wireless optical mouse tracks motion across your desk. Exteroceptive sensors are slower and noisier frame-to-frame, yet they anchor the robot to real walls instead of internal guesses.",
         ],
       },
       {
-        heading: "Why dead reckoning always drifts",
+        heading: "White noise vs. constant bias: why double integration blows up",
         paragraphs: [
-          "Computing your position by adding up wheel clicks or integrating IMU rates over time is called dead reckoning. It works great for the first meter or two, and then reality shows up.",
-          "Suppose your left tire is slightly under-inflated — just 2% smaller in radius than your code assumes — or slips a bit on smooth concrete. Every wheel revolution pushes the robot slightly off its expected arc. Even worse, an IMU gyroscope almost always has a tiny constant bias (say, 0.5°/s when sitting perfectly still), and an accelerometer has to be integrated twice to get position: once to get velocity, and a second time to get distance. Any constant bias grows linearly in velocity and quadratically in position.",
+          "Adding up internal wheel steps or IMU readings over time without outside landmarks is called **dead reckoning**. Beginners often expect sensor errors to average out — and **zero-mean white noise** (random `+`/`−` jitter around zero) actually does partially cancel out when you sum thousands of samples.",
+          "What quietly ruins dead reckoning is **constant sensor bias**: a tiny steady offset, like an accelerometer reading `+0.05 m/s²` even while bolted motionless to a table, or a left tire inflated `2%` softer than the right. Because we integrate acceleration once to get velocity and a **second** time to get position, a tiny steady bias piles up relentlessly with the **square of time** (`½ · bias · t²`):",
         ],
         bullets: [
-          "Wheel encoders suffer from tire radius errors, uneven floors, and wheel slip during sharp turns.",
-          "Gyroscope bias bends straight paths into wide, unintended curves over tens of seconds.",
-          "Accelerometer double integration turns a tiny gravity-alignment error into meters of drift within seconds.",
+          "**Wheel odometry** drifts whenever a tire slips on dusty concrete or wears down a millimeter in radius.",
+          "**Gyroscope bias** (say `0.3°/s`) slowly bends a straight hallway drive into a wide, banana-shaped arc.",
+          "**Accelerometer bias** integrated twice turns a `0.05 m/s²` offset into `2.5 m` of phantom travel in just `10 seconds`!",
         ],
+        codeSnippet: {
+          language: "python",
+          caption: "Five lines showing why constant accelerometer bias grows quadratically (`0.5 * b * t^2`)",
+          code: `vel, pos, dt = 0.0, 0.0, 0.01
+bias = 0.05  # tiny +0.05 m/s^2 offset while sitting completely still!
+for _ in range(1000):        # 10 seconds at 100 Hz
+    vel += bias * dt         # grows linearly with t  (0.50 m/s)
+    pos += vel * dt          # grows quadratically: 0.5 * bias * t^2 = 2.50 m!`,
+        },
       },
     ],
     sandboxPrompt:
-      "Dial in a small wheel radius/slip error and a tiny IMU gyro bias in the simulator below. Watch the dashed estimated path peel away from the true closed loop — and notice how big the final loop-closure gap gets by the time the robot returns home.",
+      "Dial in a small wheel radius/slip mismatch and a tiny IMU gyro bias in the Dead-Reckoning Simulator below. Watch the dashed odometry path peel away from the true loop — and check how wide the **start-to-finish drift gap** becomes by the time the robot returns to its dock.",
     sectionsAfterSandbox: [
       {
-        heading: "Reading the drift curve",
+        heading: "Why heading drift hurts worst of all",
         paragraphs: [
-          "Notice in the cumulative error plot that drift rarely stays flat. Early on, a small heading mistake barely shifts your X/Y coordinates. Once your estimated heading points 10° the wrong way, every forward meter you drive carries you sideways off the true track.",
-          "That is why real mobile robots never bet the farm on odometry alone. Proprioceptive sensors give smooth, high-rate updates between frames (often 100–1000 Hz), while exteroceptive sensors step in periodically to pull the drifting estimate back onto the real room.",
+          "Look at the error curve right after the robot rounds its second corner. Early on, a `2°` heading error barely nudges `X` and `Y`. Once accumulated gyro bias tilts the robot's mental compass by `10°`, every perfectly measured meter of forward wheel rotation gets projected sideways off the real corridor.",
+          "That is why real robots never trust dead reckoning on its own. Fast internal odometry bridges the gaps between camera frames, while external sensors periodically yank the drifting estimate back onto reality — the exact partnership we'll build with Bayes filtering next.",
         ],
       },
     ],
     mathTakeaway: {
-      title: "Why bias blows up during integration",
-      formula: "θ_err(t) = b_gyro · t   |   pos_err(t) ≈ ½ · b_accel · t²",
+      title: "Linear heading drift and quadratic position drift",
+      formula: "θ_err(t) = b_gyro · t     |     pos_err(t) = ½ · b_accel · t²",
       explanation:
-        "A tiny constant gyro bias grows linearly in heading error over time, while an uncalibrated acceleration bias grows with the square of time.",
+        "Zero-mean jitter mostly averages down, whereas a constant gyro bias grows linearly with time t and an uncalibrated accelerometer bias grows with t².",
+      symbolTable: [
+        { symbol: "b_gyro", meaning: "Constant gyroscope offset (`rad/s` or `deg/s`) present even when stationary" },
+        { symbol: "b_accel", meaning: "Constant accelerometer offset (`m/s²`), often from slight tilt against gravity" },
+        { symbol: "t", meaning: "Elapsed travel time (`s`) since the last external landmark reset" },
+        { symbol: "θ_err(t)", meaning: "Accumulated heading error after `t` seconds" },
+        { symbol: "pos_err(t)", meaning: "Accumulated position drift (`m`) from double-integrating `b_accel`" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "A delivery robot drives around a rectangular warehouse block and returns to its exact starting dock, yet its wheel-plus-IMU dead reckoning claims it is 2.4 meters away. What is the single biggest reason?",
+        "A warehouse robot drives around a rectangular aisle block and parks back on its exact starting tape mark, yet its wheel-plus-IMU odometry claims it is `2.4 m` away. What is the main culprit?",
       options: [
-        "Heading error from gyro bias or uneven wheel slip rotated every subsequent forward step in the wrong direction",
-        "The LiDAR sensor slowed down the CPU clock",
-        "Wheel encoders always drop half their ticks when driving straight",
+        "Accumulated heading error from gyro bias or uneven wheel slip aimed every later forward step along a tilted angle",
+        "The LiDAR sensor slowed down the onboard CPU clock",
+        "Wheel encoders always drop exactly half their ticks on straightaways",
       ],
       correctIndex: 0,
       explanation:
-        "Once heading drifts even a few degrees, every forward distance estimate gets projected along a tilted direction, compounding position error rapidly.",
+        "Once heading drifts by even a few degrees, every subsequent forward meter gets projected in the wrong direction, compounding position drift rapidly around the loop.",
     },
     modernRoboticsNote:
-      "In real deployments — from warehouse AMRs to legged humanoids — visual-inertial odometry (VIO) fuses high-rate IMU readings with camera feature tracking so the robot stays steady even when wheels slip or feet scuff.",
+      "From warehouse **AMRs** (**Autonomous Mobile Robots**) to legged humanoids, **Visual-Inertial Odometry (VIO)** fuses `200+ Hz` IMU integration with `30 Hz` camera feature tracking to estimate IMU bias online and keep drift tiny between map updates.",
   },
 
   "c5-m2": {
     moduleId: "c5-m2",
-    readTime: "6 min read",
+    readTime: "7 min read",
     intro:
-      "When I first tried writing localization code, I kept wanting a single clean (x, y) variable for where the robot was. Every time a noisy sensor disagreed with the wheels, I didn't know which number to trust. Switching from tracking a single point to tracking a cloud of probability — a belief — is the moment state estimation finally clicks.",
+      "When I wrote my first localization script, I tried storing the robot's position in two plain floats: `x` and `y`. Every time a noisy sonar ping disagreed with the wheel encoders, my code turned into a mess of `if/else` patches. Letting go of a single \"true\" coordinate and tracking an array of probabilities — a **belief** — is the moment robot perception finally clicks.",
     sectionsBeforeSandbox: [
       {
-        heading: "Thinking in clouds instead of points",
+        heading: "A 4-tile hallway array before any scary integrals",
         paragraphs: [
-          "Imagine losing your keys somewhere in a dim hallway. You don't actually know their exact coordinate, so your brain carries a mental heat map: high probability near the coat rack, a decent chance by the kitchen counter, almost zero in the bathtub.",
-          "In robotics, that heat map over possible poses is called the belief distribution, written bel(x_t). Instead of pretending we know our exact pose, we keep both our best guess (the peak) and how uncertain we are (how wide the blob is).",
-        ],
-      },
-      {
-        heading: "The two-beat rhythm of Bayes filtering",
-        paragraphs: [
-          "Every probabilistic filter — from simple 1D grids to full 3D SLAM — repeats the same two-step dance over and over:",
+          "Forget continuous calculus for two minutes and picture a tiny hallway made of just **4 floor tiles** (`0, 1, 2, 3`), where tiles `1` and `3` have doors. At startup, the robot has zero clue where it is, so its **belief** is just a 4-element Python list summing to `1.0`: `belief = [0.25, 0.25, 0.25, 0.25]`.",
+          "Every probabilistic estimator — all the way up to full 3D **SLAM** (**Simultaneous Localization and Mapping**, building a map while locating yourself inside it) — just runs a two-step loop on that array: **Predict** when the wheels move, and **Update** when a sensor looks out at the room:",
         ],
         bullets: [
-          "Predict (motion update): the robot drives forward using noisy wheel commands. Because motion adds fresh uncertainty (slip, bumps, gyro noise), the belief distribution shifts forward and spreads out wider.",
-          "Update (measurement Bayes rule): a sensor spots a known landmark or wall. We multiply our spread-out prediction by the sensor's likelihood — shrinking the belief back down around the poses that agree with both.",
+          "**Step 1 — Predict (motion + process noise):** command \"move 1 tile right.\" Because wheels occasionally slip (**process noise**, uncertainty added by imperfect motion), `80%` of each tile's probability shifts right cleanly while `20%` smears onto neighbors. Uncertainty **widens**.",
+          "**Step 2 — Update (sensor likelihood + normalize):** a side sensor reports \"I see a door!\" We multiply each tile's predicted belief by its **likelihood** `p(z | x)` (read `|` as **\"given\"**: how likely is seeing a door **given** we stand on tile `x`?), then divide by `sum(belief)` so the numbers add back up to `1.0`.",
+        ],
+        codeSnippet: {
+          language: "python",
+          caption: "Discrete Bayes filter on a 4-tile hallway (eta is literally 1 / sum!)",
+          code: `belief = [0.25, 0.25, 0.25, 0.25]          # uniform uncertainty across 4 tiles
+
+# 1. PREDICT: move +1 tile right with 20% wheel-slip process noise
+pred = [0.05, 0.25, 0.25, 0.45]            # shifted right, smeared wider
+
+# 2. UPDATE: sensor sees a door (doors exist at tiles 1 and 3)
+likelihood = [0.1, 0.9, 0.1, 0.9]          # p(z="door" | tile x)
+unnorm = [b * l for b, l in zip(pred, likelihood)]
+belief = [v / sum(unnorm) for v in unnorm] # divide by sum -> eta normalizer!`,
+        },
+      },
+      {
+        heading: "Scaling from 4 tiles to continuous rooms",
+        paragraphs: [
+          "Once that 6-line Python snippet makes sense, the textbook Bayes filter equation holds zero surprises. When pose `x` becomes continuous `(x, y, θ)` instead of four discrete tiles, the `for` loop in **Predict** becomes an integral `∫`, the temporary array `pred` is written `bel̄(x_t)` (\"bar\" means **before** looking at the sensor), and `1 / sum(unnorm)` is abbreviated with the Greek letter `η` (**eta**).",
         ],
       },
     ],
     sandboxPrompt:
-      "Use the Predict and Update buttons in the EKF visualizer below to see this two-beat cycle directly. Click Predict a few times in a row to watch the shaded uncertainty ellipse bloat, then click Update to see a landmark reading pull it back into focus.",
+      "In the sensor-fusion lab below — which runs a continuous Gaussian version of Bayes filtering we'll unpack next in Module 5.3 — click **Predict** three or four times in a row to watch wheel slip bloat the shaded uncertainty ring, then click **Update** to watch a landmark sighting sharpen belief back down.",
     sectionsAfterSandbox: [
       {
-        heading: "Why confidence calibration matters",
+        heading: "Why knowing when you don't know saves hardware",
         paragraphs: [
-          "Notice what happens if you turn on Landmark dropout and keep clicking Predict: without external measurements to anchor it, your uncertainty keeps growing without bound. That isn't a bug — it's an honest report from the math telling you the robot no longer knows where it is.",
-          "A robot that knows it is uncertain can slow down, spin its camera around to look for a marker, or ask for help. A robot that tracks only a single point estimate will confidently drive straight into a table leg.",
+          "Toggle **Landmark dropout** ON in the lab and click **Predict** five times. Without external sightings, the shaded region keeps ballooning outward. That growing cloud isn't a failure — it is the filter giving you a calibrated honesty report.",
+          "A robot that tracks only `(x, y)` drives at full speed into a stairwell when its wheels slip. A robot tracking `bel(x_t)` sees its uncertainty cross a safety threshold, slows to a crawl, and pans its camera until a landmark locks its belief tight again.",
         ],
       },
     ],
     mathTakeaway: {
-      title: "The recursive Bayes filter loop",
+      title: "The two-step recursive Bayes filter",
       formula: "bel̄(x_t) = ∫ p(x_t | u_t, x_{t-1}) bel(x_{t-1}) dx_{t-1}   →   bel(x_t) = η · p(z_t | x_t) · bel̄(x_t)",
       explanation:
-        "Predict smears the prior belief forward through the noisy motion model; Update multiplies by the measurement likelihood and renormalizes.",
+        "Predict pushes yesterday's belief through the noisy motion model (widening uncertainty); Update multiplies by sensor likelihood and divides by the total sum (η) so probabilities add to 1.",
+      symbolTable: [
+        { symbol: "bel(x_t)", meaning: "Updated belief (probability distribution over pose `x_t` **after** sensing)" },
+        { symbol: "bel̄(x_t)", meaning: "Predicted prior belief **after** moving with `u_t`, **before** checking sensors" },
+        { symbol: "u_t, z_t", meaning: "Motion command `u_t` (wheel speeds) and external sensor reading `z_t`" },
+        { symbol: "|", meaning: "Read as **\"given\"** — e.g., `p(z_t | x_t)` = probability of reading `z_t` given pose `x_t`" },
+        { symbol: "p(z_t | x_t)", meaning: "Sensor likelihood: how well pose `x_t` explains measurement `z_t`" },
+        { symbol: "η", meaning: "Normalizer (`1 / total_sum`) ensuring the updated belief integrates to `1.0`" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "A robot sits completely still for 10 seconds with only its wheel odometry running (Predict) and no camera/LiDAR sightings (no Update). What should happen to its belief?",
+        "A mobile robot sits still for `10 seconds` running only its motion prediction step (**Predict**) while its cameras and LiDAR are covered (no **Update**). What happens to its belief uncertainty?",
       options: [
-        "Its uncertainty shrinks because it isn't moving",
-        "Its uncertainty stays flat or widens slightly due to process noise, because no external measurement confirmed it stayed put",
-        "Its belief jumps to a random corner of the room",
+        "Uncertainty shrinks toward zero because the wheels aren't turning",
+        "Uncertainty stays flat or widens slightly from process noise, because no external measurement confirmed its pose",
+        "Belief teleports to a single random corner with 100% certainty",
       ],
       correctIndex: 1,
       explanation:
-        "Only an external measurement update can inject fresh certainty about where you are relative to the world; predicting without sensing never shrinks uncertainty.",
+        "Motion prediction can only preserve or widen uncertainty via process noise; only an external sensor **Update** (`p(z_t | x_t)`) injects fresh information to shrink the belief cloud.",
     },
     modernRoboticsNote:
-      "Modern robot policies increasingly output distributions or uncertainty estimates alongside actions, borrowing the exact same idea: knowing when a perception estimate is fuzzy lets a planner stay cautious near obstacles.",
+      "End-to-end learned perception stacks increasingly output **uncertainty heatmaps** or ensemble variance alongside object poses, letting downstream planners apply this exact Bayesian caution when cameras face glare or occlusion.",
   },
 
   "c5-m3": {
     moduleId: "c5-m3",
-    readTime: "7 min read",
+    readTime: "8 min read",
     intro:
-      "Tracking a full arbitrary probability map over a 3D room would melt a small onboard computer in milliseconds. The Kalman filter makes a clever practical bargain: what if we assume our belief is always a clean bell curve — a Gaussian — described completely by a mean pose and a covariance matrix?",
+      "Storing a fine-grained probability grid across every millimeter and angle of a 3D warehouse would eat gigabytes of RAM. In 1960, Rudolf Kálmán introduced a wonderfully pragmatic shortcut — one that ended up guiding Apollo 11 to the Moon: what if we summarize our entire belief cloud as a single **Gaussian bell curve**?",
     sectionsBeforeSandbox: [
       {
-        heading: "Ellipses as a compact language for uncertainty",
+        heading: "Start in 1D: Kalman Gain is just a smart `lerp`",
         paragraphs: [
-          "In 2D, a Gaussian belief over (x, y) draws as an ellipse. The center of the ellipse is our mean estimate. A tiny tight circle means we're confident to within a couple centimeters; a long, stretched-out oval means we know roughly which lane we're in, just not how far forward we've rolled.",
-          "That ellipse is encoded by a small covariance matrix P. When we fuse two noisy sensors — say, shaky wheel odometry and a range-bearing beacon — the Kalman filter computes an optimal blend called the Kalman Gain K.",
+          "Before touching a single matrix, look at how a **1D Kalman filter** fuses two uncertain numbers along a straight track. Suppose wheel odometry predicts we are at `x_pred = 10.0 m` with variance `pred_var = 0.4`, while a laser rangefinder says `z = 10.6 m` with sensor noise variance `sensor_var = 0.1`.",
+          "How should we blend them? We compute a blend weight `K` (**Kalman Gain**, always between `0` and `1` in 1D) from the ratio of uncertainties, and nudge our prediction toward the **sensor surprise** `z - x_pred` (formally called the **innovation** — how far the sensor reading differed from what we expected):",
         ],
+        codeSnippet: {
+          language: "python",
+          caption: "1D scalar Kalman update is literally an uncertainty-weighted lerp!",
+          code: `# pred_var = 0.4 (shaky wheels), sensor_var = 0.1 (crisp laser)
+K = pred_var / (pred_var + sensor_var)   # K = 0.4 / 0.5 = 0.80 -> trust laser 80%!
+surprise = z - x_pred                    # innovation: what the sensor caught
+x_new = x_pred + K * surprise            # weighted blend between prediction & z
+var_new = (1.0 - K) * pred_var           # fused variance shrinks to 0.08!`,
+        },
         bullets: [
-          "When process noise Q is large and measurement noise R is tiny, Kalman Gain K leans toward 1: trust the new landmark sighting and snap the ellipse onto it.",
-          "When the sensor is noisy (R is large) and our motion model is solid (Q is small), K stays small: nudge the estimate gently instead of chasing sensor jitter.",
+          "If the sensor is super crisp (`sensor_var → 0`), `K → 1`: snap straight onto the measurement `z`.",
+          "If the lens is smeared with mud (`sensor_var` huge), `K → 0`: ignore the wild sensor surprise and ride the motion prediction.",
         ],
       },
       {
-        heading: "Handling curves with the Extended Kalman Filter",
+        heading: "Upgrading to 2D ovals and curved paths (EKF)",
         paragraphs: [
-          "The textbook linear Kalman filter only works when motion and sensors are straight-line matrix multiplications. Real mobile robots steer in arcs using sines and cosines, and range-bearing beacons involve square roots and arctangents. Push a Gaussian through a curve and it bends into a banana shape instead of a clean ellipse.",
-          "The Extended Kalman Filter (EKF) solves this pragmatically: at each step, it takes the local tangent plane — the Jacobian matrix — around the current mean pose, propagates the ellipse along that local linear approximation, and runs the exact same Kalman Gain math.",
+          "Moving from a 1D rail to a 2D floor `(x, y, θ)` keeps the exact same logic and swaps scalars for small `3×3` matrices. Our Gaussian bell curve is now defined by its center `x` plus a **covariance matrix** `P`, which encodes the width, length, and tilt of a `2σ` **ellipse** (the `~95%` confidence ring drawn in the visualizer below). **Process noise** `Q` describes how much wheel slip inflates `P` during Predict, while **measurement noise** `R` describes how jittery our **range-bearing beacon** (a landmark sensor measuring distance + angle) is during Update.",
+          "One wrinkle: real robots steer along curves (`sin θ`, `cos θ`), and beacon angles use `atan2`. Pushing an oval through a nonlinear curve bends it slightly. The **Extended Kalman Filter (EKF)** handles this cleanly by taking local first-derivative matrices — **Jacobians** `F` (motion) and `H` (sensor), just like Course 2! — to linearize around our current pose at every tick.",
         ],
       },
     ],
     sandboxPrompt:
-      "Click Step Both a few times to trace the curved path, then drag the Process Noise (Q) and Measurement Noise (R) sliders. Watch how the Kalman Gain matrix K shifts weight between motion and beacons, and watch the 2σ ellipse stretch and snap.",
+      "Click **Step Both** several times in the EKF Sensor Fusion Lab below to follow the curved loop, then drag **Process Noise (Q)** and **Measurement Noise (R)**. Watch how Kalman Gain `K` shifts trust between wheels and beacons while the `2σ` (`95%`) confidence ellipse stretches and snaps tight.",
     sectionsAfterSandbox: [
       {
-        heading: "Where the EKF shines — and where it cracks",
+        heading: "The EKF's superpower — and its single-peak blind spot",
         paragraphs: [
-          "Try cranking Process Noise Q way up while turning Landmark dropout ON, then turning dropout back OFF. Notice how quickly the filter recovers once a single clean beacon reading arrives — that's the magic of tracking cross-covariances between x, y, and heading θ.",
-          "The catch is that an EKF can only represent one unimodal bell curve at a time. If your robot genuinely has no idea whether it's in the north hallway or the identical south hallway, a single Gaussian ellipse will awkwardly average the two and land in the solid wall between them.",
+          "Because a `3×3` EKF only multiplies tiny matrices, it runs effortlessly at `500+ Hz` on a microcontroller and tracks subtle cross-correlations (like realizing lateral beacon drift actually came from a `3°` heading mistake).",
+          "Its one big limitation is baked right into the Gaussian assumption: a bell curve is strictly **unimodal** (single-peaked). If your robot powers up with zero clue whether it's parked in Wing A or an identical twin Wing B, a single ellipse tries to average both wings and places its mean inside a concrete wall. Handling multi-peaked ambiguity takes us straight to particle filters in Module 5.4.",
         ],
       },
     ],
     mathTakeaway: {
-      title: "EKF Predict, Kalman Gain, and Update",
-      formula: "P̄ = F P Fᵀ + Q   |   K = P̄ Hᵀ (H P̄ Hᵀ + R)⁻¹   |   x = x̄ + K(z − h(x̄))",
+      title: "Extended Kalman Filter (EKF) covariance & state update",
+      formula: "P̄ = F P Fᵀ + Q   |   K = P̄ Hᵀ (H P̄ Hᵀ + R)⁻¹   |   x = x̄ + K (z − h(x̄))",
       explanation:
-        "F and H are the local Jacobians of motion and sensing. K automatically balances our predicted covariance P̄ against sensor noise R.",
+        "Even in matrix form, K = P̄ Hᵀ (H P̄ Hᵀ + R)⁻¹ is the exact multi-dimensional twin of pred_var / (pred_var + sensor_var), scaling the sensor surprise (z − h(x̄)).",
+      symbolTable: [
+        { symbol: "P, P̄", meaning: "Pose uncertainty covariance matrix (`3×3`) after last update (`P`) and after motion prediction (`P̄`)" },
+        { symbol: "F, H", meaning: "Local Jacobian matrices linearizing curved motion (`F`) and nonlinear beacon sensing (`H`)" },
+        { symbol: "Q, R", meaning: "Process noise covariance `Q` (wheel/IMU slip) and measurement noise covariance `R` (sensor jitter)" },
+        { symbol: "z − h(x̄)", meaning: "**Sensor surprise (innovation)**: actual beacon reading `z` minus expected reading `h(x̄)`" },
+        { symbol: "K", meaning: "**Kalman Gain** matrix deciding how strongly each state variable trusts the sensor surprise" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "Your robot's laser beacon rangefinder gets covered in dust, making its measurement noise R ten times larger than usual. How does the Kalman filter respond?",
+        "Steam fogs up your robot's laser beacon sensor, making its measurement noise covariance `R` ten times larger than normal. How does the EKF respond automatically?",
       options: [
-        "Kalman Gain K drops closer to zero, relying more on the motion prediction and ignoring wild laser spikes",
-        "Kalman Gain K jumps to 1.0 to trust the dusty sensor more",
-        "The filter deletes the motion model completely",
+        "Kalman Gain `K` shrinks closer to zero, leaning on motion prediction and shrugging off wild laser spikes",
+        "Kalman Gain `K` jumps toward `1.0` to trust the foggy laser even more",
+        "The covariance matrix `P` resets to all zeros",
       ],
       correctIndex: 0,
       explanation:
-        "Because K = P̄ Hᵀ (H P̄ Hᵀ + R)⁻¹, making R huge shrinks K, automatically down-weighting noisy measurements.",
+        "Because `R` sits in the denominator `(H P̄ Hᵀ + R)⁻¹`, inflating `R` shrinks `K` toward zero — just like `pred_var / (pred_var + sensor_var)` in 1D.",
     },
     modernRoboticsNote:
-      "Error-State EKFs (ES-EKF) and factor-graph smoothers are still workhorses in drones, legged robots, and autonomous cars whenever you need rock-solid 200+ Hz state estimates from IMU, encoders, and GPS/vision.",
+      "**Error-State EKFs (ES-EKF)** run at `400–1,000 Hz` inside virtually every flight controller (PX4, ArduPilot), quadruped state estimator, and AR headset to fuse IMU, joint/wheel encoders, and vision.",
   },
 
   "c5-m4": {
     moduleId: "c5-m4",
     readTime: "7 min read",
     intro:
-      "Picture waking up inside an office building with two identical long hallways. Until you walk to the end and spot the breakroom coffee machine, you have two completely separate, equally good guesses for where you are. A single Gaussian bell curve can't hold two separate hypotheses at once — and that is exactly why particle filters exist.",
+      "Imagine waking up from a nap on a train and looking out the window at a generic brick station platform. Until the train rolls past a town sign, you might hold three completely separate guesses for where you are along the line. Solving **global localization** (figuring out where you are across an entire building from scratch) requires a **multimodal** belief — a probability distribution with multiple separate peaks, like two equally plausible hallways.",
     sectionsBeforeSandbox: [
       {
-        heading: "Hundreds of tiny guesses voting together",
+        heading: "Why it's called Monte Carlo: swarms of concrete guesses",
         paragraphs: [
-          "Instead of summarizing belief as one ellipse, Monte Carlo Localization (MCL) scatters hundreds or thousands of weighted dots — particles — across the map. Each particle is a concrete hypothesis: 'Maybe I'm right here, facing east.'",
-          "When the robot moves one meter forward, every particle moves one meter forward in its own local direction (plus a sprinkle of random motion noise). When the 2D LiDAR scans the walls, we ask each particle: if I were standing at your spot, would my laser rays hit walls at roughly these same distances? Particles that match the scan get heavy weights; particles facing an open doorway when the robot sees a wall get crushed toward zero.",
+          "Physicists working at Los Alamos in the 1940s nicknamed randomized simulation methods **Monte Carlo** after the famous Monaco casino, because they replaced impossible analytical integrals with thousands of random dice rolls. **Monte Carlo Localization (MCL)** — better known as a **particle filter** — brings that exact trick to robotics.",
+          "Instead of forcing belief into one Gaussian oval, we maintain a Python array of `N` concrete pose guesses called **particles**: `particles = [(x₀, y₀, θ₀), ...]`. Each particle is one plain hypothesis saying, \"Maybe the robot is standing right here, facing this angle.\" When the wheels drive `0.5 m` forward, we step every particle forward `0.5 m` plus a random draw of wheel-slip noise.",
         ],
       },
       {
-        heading: "Importance resampling and the kidnapped robot problem",
+        heading: "Scoring scans and resampling like `random.choices`",
         paragraphs: [
-          "After weighting, we resample: draw a fresh batch of particles where high-weight survivors get duplicated and near-zero guesses vanish. In a symmetric hallway, you'll watch two clusters survive side-by-side until one asymmetrical corner or alcove breaks the tie and collapses the whole cloud onto the true robot.",
-          "What if someone picks the robot up while it's running and drops it in a completely different room — the classic kidnapped robot problem? If every particle had already converged to the wrong hallway, pure resampling can get trapped. Mixing a small fraction of fresh random particles into each resample gives the filter a way to rediscover its true room.",
+          "Next comes the reality check. When the robot's 2D LiDAR measures wall distances around it, we score every particle `i` by asking: if the robot really stood at `particles[i]`, how closely would simulated raycasts match the real scan? Good matches earn high **importance weights** `w[i]`; particles staring at a wall while the real robot sees open hallway drop near zero.",
+          "Then we run **importance resampling** — which in code is literally a weighted lottery draw (`random.choices`) that duplicates accurate particles and lets bad guesses die out. Better yet, sprinkling `5%` fresh random particles across the map solves the **kidnapped robot problem** (someone picking up a localized robot and carrying it to a totally different room):",
         ],
+        codeSnippet: {
+          language: "python",
+          caption: "One full Particle Filter cycle in pure Python",
+          code: `# 1. Move every particle with noisy wheel odometry
+particles = [move_with_noise(p, cmd) for p in particles]
+
+# 2. Score each particle against the real LiDAR scan & normalize weights
+weights = [scan_likelihood(lidar_scan, p, floorplan) for p in particles]
+w_norm = [w / sum(weights) for w in weights]
+
+# 3. Importance resampling: high-weight clusters multiply, duds vanish!
+particles = random.choices(particles, weights=w_norm, k=len(particles))`,
+        },
       },
     ],
     sandboxPrompt:
-      "Click Move + Sense and Resample in the symmetric two-corridor floorplan below. Watch the 80 particles split into two competing clusters across the identical corridors before snapping to the true hallway — then click Kidnap Robot to test how the filter recovers.",
+      "Click **Move + Sense** and **Resample** in the symmetric two-corridor floorplan below. Watch the `80` particles split cleanly into **two multimodal clusters** down the twin hallways until an asymmetric alcove breaks the tie — then hit **Kidnap Robot** to watch random particle injection recover from a surprise teleport!",
     sectionsAfterSandbox: [
       {
-        heading: "Watching Effective Sample Size (N_eff)",
+        heading: "Sanity-checking `N_eff` (Effective Sample Size)",
         paragraphs: [
-          "Keep an eye on the Effective Sample Size (N_eff) readout. Right after a uniform reset, all 80 particles carry equal weight, so N_eff = 80. After a sharp laser scan rules out bad guesses, only a handful of particles hold most of the weight and N_eff plunges — that's your cue to resample so compute isn't wasted tracking dead hypotheses.",
-          "The trade-off with particle filters is dimensionality: 80 to 500 particles easily cover a 2D floorplan (x, y, θ), whereas covering a 12-joint humanoid state space with particles would take more dots than atoms in the room. Pick the filter that fits your state dimension.",
+          "Resampling on every single millisecond can prematurely wipe out diversity when nothing new was seen, so smart filters watch **Effective Sample Size** (`N_eff = 1 / Σ w̃ᵢ²`) to count how many particles actually carry meaningful weight.",
+          "Try a quick 2-particle mental check to see why `1 / Σ w̃ᵢ²` works so cleanly: if two particles share equal weight `[0.5, 0.5]`, then `1 / (0.5² + 0.5²) = 1 / 0.5 = 2` active guesses. If one particle hogs all the weight `[1.0, 0.0]`, then `1 / (1.0² + 0.0²) = 1` — telling you the rest of your array is dead weight and it is time to resample (typically whenever `N_eff < N / 2`).",
         ],
       },
     ],
     mathTakeaway: {
-      title: "Importance weight and Effective Sample Size",
-      formula: "w_t^(i) ∝ p(z_t | x_t^(i))   |   N_eff = 1 / Σ (w̃_t^(i))²",
+      title: "Particle importance weighting and Effective Sample Size",
+      formula: "w_t^(i) ∝ p(z_t | x_t^(i))     |     N_eff = 1 / Σ (w̃_t^(i))²",
       explanation:
-        "Normalized weights w̃ sum to 1. When only a few particles match the scan, N_eff drops low and triggers resampling.",
+        "Superscript (i) means array index particles[i] — NOT raising to a power! Each particle's weight grows proportional to (∝) how well its pose explains scan z_t, and N_eff tracks how many live hypotheses remain.",
+      symbolTable: [
+        { symbol: "x_t^(i)", meaning: "Pose hypothesis of the `i`-th particle (`particles[i]`, not an exponent!)" },
+        { symbol: "∝", meaning: "**Proportional to** — equal up to dividing by the sum of all weights" },
+        { symbol: "w_t^(i), w̃_t^(i)", meaning: "Raw importance weight `w` and normalized weight `w̃` (where `Σ w̃ = 1.0`)" },
+        { symbol: "N_eff", meaning: "Effective number of active particles (`N` when equal, `1` when collapsed to one dot)" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "Why does a particle filter beat a standard single-Gaussian EKF when a robot powers on inside an unfamiliar hallway with no starting coordinates?",
+        "Why does a particle filter succeed where a standard single-Gaussian EKF fails when a robot boots up in a building with four identical-looking elevator lobbies?",
       options: [
-        "Particles can represent multiple separate candidate rooms simultaneously until an asymmetric feature breaks the tie",
-        "Particle filters never need a map of the walls",
-        "Particles run faster because they ignore sensor noise",
+        "A particle cloud is multimodal — it can maintain four separate clusters simultaneously until unique room features break the tie",
+        "Particle filters never require a floorplan or LiDAR sensor",
+        "Particles run without any random numbers",
       ],
       correctIndex: 0,
       explanation:
-        "Global localization starts with multimodal uncertainty across symmetric places; a particle cloud naturally holds multiple separate clusters until measurements disambiguate them.",
+        "Global localization across symmetric spaces produces multimodal uncertainty. Separate clusters of particles track all four lobbies in parallel until seeing a distinct doorway collapses the cloud onto the true floor.",
     },
     modernRoboticsNote:
-      "ROS's classic AMCL (Adaptive Monte Carlo Localization) package runs on thousands of factory and hospital mobile robots, dynamically scaling particle counts up when confused and down once locked onto a floorplan.",
+      "The open-source **AMCL (Adaptive Monte Carlo Localization)** package in ROS 2 still drives thousands of hospital tugs and factory carts every day, shrinking from `2,000` particles at boot down to `150` once locked in.",
   },
 
   "c5-m5": {
     moduleId: "c5-m5",
-    readTime: "7 min read",
+    readTime: "8 min read",
     intro:
-      "Every filter we've looked at so far cheated a tiny bit: it assumed someone already handed the robot a clean map of beacons or corridor walls. In the real world — exploring a collapsed tunnel, a new apartment, or an orchard — you don't get a blueprint ahead of time. You have to build the map while figuring out where you are inside it.",
+      "Every filter in Modules 5.2 through 5.4 relied on a quiet favor: someone handed the robot a finished map before the shift started. Roll a robot into a brand-new apartment, a construction site, or a lunar lava tube, and nobody has a blueprint. You have to sketch the map while simultaneously figuring out where you stand on that sketch — **Simultaneous Localization and Mapping (SLAM)**.",
     sectionsBeforeSandbox: [
       {
-        heading: "The chicken-and-egg problem of SLAM",
+        heading: "Pose graphs as a chain of stiff and stretchy rubber bands",
         paragraphs: [
-          "Simultaneous Localization and Mapping (SLAM) looks impossible at first glance: to localize accurately, you need a reliable map; to place walls and landmarks accurately onto a map, you need to know where the robot was standing when it saw them.",
-          "If your odometry slowly drifts 3° while driving down a long loop, every wall you paint onto the map gets slightly rotated. By the time you loop back to where you started, your map shows two slightly offset copies of the same front door instead of one clean room.",
-        ],
-      },
-      {
-        heading: "Loop closure and pose graph relaxation",
-        paragraphs: [
-          "Modern SLAM breaks that dead-end with two big ideas. First, instead of throwing away old poses, the robot builds a pose graph: nodes are past robot positions along its drive, and edges are odometry links ('step 4 to step 5 felt like 0.4 m forward') plus landmark sightings.",
-          "Second, when the robot loops back and its camera or LiDAR recognizes a corner it visited minutes ago — a loop closure — it adds a new, high-confidence constraint tying the end of the trajectory directly back to the start. Now the graph is over-constrained, and a fast optimizer gently relaxes all the nodes along the loop, spreading the tiny accumulated drift evenly across the whole path until the two doorways snap cleanly into one.",
+          "At first glance, SLAM sounds like a hopeless chicken-and-egg loop: drifting odometry warps the walls you draw, and warped walls ruin localization. Modern **GraphSLAM** untangles this by keeping a bread-crumb trail of past robot poses (`x₀, x₁, x₂, ...`) as nodes in a **pose graph**.",
+          "If you've ever played with a **D3 force-directed network graph** in JavaScript — or linked paperclips together with **rubber bands** — you already have the exact physical intuition for **pose graph relaxation**. Each sequential odometry step (`xᵢ → xᵢ₊₁`) is a slightly stretchy rubber band saying \"I think I drove `1.0 m` north.\" As long as you drive down an open hallway, small stretches accumulate unnoticed. The magic happens at **loop closure**: when your camera or LiDAR recognizes a landmark from ten minutes ago (like returning to the front door) and snaps a stiff, high-confidence rubber band directly from your newest pose `xₙ` back onto `x₀`!",
         ],
         bullets: [
-          "Front-end SLAM extracts features, matches consecutive scans, and proposes candidate loop closures.",
-          "Back-end SLAM solves the nonlinear least-squares pose graph to align every past pose and landmark consistently.",
-          "Bundle adjustment and factor graphs generalize this exact idea to 3D visual SLAM and LiDAR-inertial mapping.",
+          "**SLAM front-end:** matches consecutive LiDAR/camera scans and spots loop closures (\"hey, that's the lobby pillars from step `0`!\").",
+          "**SLAM back-end:** lets the whole rubber-band network spring into minimum-energy balance via nonlinear least-squares.",
+          "**Factor graphs & bundle adjustment:** extend this exact spring-network solver to 3D (**bundle adjustment** jointly refines 3D camera poses and thousands of 3D landmark points at once).",
         ],
       },
     ],
     sandboxPrompt:
-      "There is no separate web widget for this module — instead, open the companion notebook (`05_slam_pose_graph_loop_closure.py`) to step through a drifting robot loop, trigger a loop closure constraint, and watch least-squares pose graph relaxation snap the broken map shut.",
+      "Open the companion Python notebook (`05_slam_pose_graph_loop_closure.py`) below to trace a drifting robot around a square hallway, fire a loop-closure link, and watch least-squares pose graph relaxation snap the double-drawn walls into one crisp floorplan.",
     sectionsAfterSandbox: [
       {
-        heading: "From maps to persistent spatial memory",
+        heading: "Tracing a 4-step numerical loop closure by hand",
         paragraphs: [
-          "Seeing a warped, double-walled map snap into crisp alignment after one loop closure is one of the most satisfying moments in robotics. Suddenly, the robot isn't just surviving moment to moment — it has a consistent geometric memory of the building.",
-          "Across Course 5, we've gone all the way from raw noisy wheel clicks, to tracking uncertainty with Bayes rule and Kalman ellipses, to handling ambiguous hallways with particles, and finally to building maps from scratch with SLAM. Next, in Course 6, we look at how modern robot learning and embodied AI connect perception directly to generalizable control.",
+          "Let's make pose graph relaxation completely concrete with four straight segments along a loop that starts and ends at the front door (`0.0 m`). Suppose wheel slip adds `+0.3 m` of drift on each of the four legs, so after `4` legs your raw odometry poses sit at `[0.0, 1.3, 2.6, 3.9, 5.2]` — missing the true front door at `4.0 m` by a glaring `1.2 m` **gap**!",
+          "The instant the robot recognizes the front door (`x₄ ≈ x₀ + 4.0` around the loop), we don't just teleport `x₄` backward by `1.2 m` and tear a `1.2 m` rip between `x₃` and `x₄`. Instead, minimizing total spring energy distributes the `1.2 m` error evenly across all four odometry rubber bands — subtracting `0.3 m` **per step** so the corrected trail relaxes smoothly onto `[0.0, 1.0, 2.0, 3.0, 4.0]`:",
         ],
+        codeSnippet: {
+          language: "python",
+          caption: "Distributing a 1.2 m loop-closure gap evenly across 4 odometry edges",
+          code: `poses = [0.0, 1.3, 2.6, 3.9, 5.2]   # +0.3 m drift per leg -> 1.2 m gap vs 4.0!
+loop_error = poses[-1] - 4.0        # +1.2 m discrepancy spotted at front door
+n_edges = len(poses) - 1            # 4 equal-stiffness odometry rubber bands
+
+# Relaxing equal-weight springs spreads the 1.2 m fix as 0.3 m per step:
+relaxed = [round(p - (i / n_edges) * loop_error, 2) for i, p in enumerate(poses)]
+# relaxed -> [0.0, 1.0, 2.0, 3.0, 4.0]  (every hallway wall aligns cleanly!)`,
+        },
       },
     ],
     mathTakeaway: {
-      title: "Pose graph optimization objective",
-      formula: "x* = argmin_x Σ || e_odom(x_i, x_{i+1}) ||²_Ω + Σ || e_loop(x_i, x_j) ||²_Ω_loop",
+      title: "Pose graph least-squares relaxation",
+      formula: "x* = argmin_x  Σ ‖ e_odom(xᵢ, xᵢ₊₁) ‖²_Ω  +  Σ ‖ e_loop(xᵢ, xⱼ) ‖²_Ω_loop",
       explanation:
-        "SLAM finds the full chain of poses x that minimizes disagreement across both sequential odometry edges and long-range loop-closure links.",
+        "Think of squared errors weighted by Ω as Hooke's spring energy (½ k Δx²): the optimizer adjusts all past poses x simultaneously until total tension across odometry and loop-closure springs hits its minimum.",
+      symbolTable: [
+        { symbol: "x*", meaning: "Globally consistent trajectory `[x₀, x₁, ..., xₙ]` after relaxation" },
+        { symbol: "argmin_x", meaning: "\"Find the set of poses `x` that makes total spring tension as small as possible\"" },
+        { symbol: "e_odom(xᵢ, xᵢ₊₁)", meaning: "Disagreement between two consecutive poses and the wheel/IMU odometry edge" },
+        { symbol: "e_loop(xᵢ, xⱼ)", meaning: "Disagreement on a **loop closure** linking pose `xⱼ` back to earlier pose `xᵢ`" },
+        { symbol: "Ω, Ω_loop", meaning: "Information matrices (spring stiffness / sensor confidence weights; inverse of covariance)" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "A mapping robot drives all the way around a large square courtyard and draws a map whose start and end hallways fail to meet by 1.2 meters. What happens the instant SLAM detects a valid loop closure?",
+        "A mapping robot drives around a square courtyard and notices its newly drawn lobby misses its starting lobby by `1.2 m`. What happens when the SLAM back-end adds a validated loop-closure constraint?",
       options: [
-        "Only the final pose jumps by 1.2 meters, leaving a sharp tear in the middle of the map",
-        "Pose graph optimization distributes the 1.2-meter correction smoothly across the entire loop of poses and mapped walls",
-        "The robot deletes the entire map and starts over from scratch",
+        "Only the final pose snaps back `1.2 m`, leaving a jagged tear in the fourth corridor",
+        "Pose graph optimization relaxes the entire chain of poses, distributing the `1.2 m` correction smoothly around the courtyard",
+        "The robot throws away its sensor history and reboots",
       ],
       correctIndex: 1,
       explanation:
-        "Adding the loop-closure edge lets the optimizer relax all interconnected poses along the trajectory, smoothly aligning both the path and mapped geometry.",
+        "Because every pose is connected to its neighbors by odometry springs, pulling the final pose onto the start smoothly distributes the `1.2 m` correction across the whole loop.",
     },
     modernRoboticsNote:
-      "Open-source back-ends like GTSAM, g2o, Cartographer, and ORB-SLAM3 power everything from autonomous drones and home vacuums to AR headsets — turning noisy sensor streams into metric 3D maps in real time.",
+      "Factor-graph solvers like **GTSAM**, **Ceres**, **g2o**, and **RTAB-Map** run inside robot vacuums, autonomous drones, and mixed-reality headsets — relaxing thousands of poses in milliseconds whenever you walk back into a room.",
   },
 };
 

@@ -66,6 +66,8 @@ export function InertiaSwingSandbox() {
   const arcEndY = round2(pivotY - 210 * Math.sin((48 * Math.PI) / 180));
 
   const payloadRadius = round2(7 + payloadMass * 3.2);
+  const comAnchor = comX < 115 ? "start" : comX > 245 ? "end" : "middle";
+  const comLabelOffsetX = comAnchor === "start" ? -8 : comAnchor === "end" ? 8 : 0;
 
   // Bar widths for torque comparison
   const barMax = Math.max(stats.torqueCurrent * 1.15, 25);
@@ -76,10 +78,15 @@ export function InertiaSwingSandbox() {
     <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-xs">
       {/* Header quick presets */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          role="group"
+          aria-label="Motor placement presets"
+          className="flex flex-wrap items-center gap-1.5"
+        >
           <button
             type="button"
             onClick={() => setMotorRatio(0.05)}
+            aria-pressed={motorRatio <= 0.1}
             className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
               motorRatio <= 0.1
                 ? "bg-[var(--brand-accent)] text-white"
@@ -91,17 +98,19 @@ export function InertiaSwingSandbox() {
           <button
             type="button"
             onClick={() => setMotorRatio(0.5)}
+            aria-pressed={Math.abs(motorRatio - 0.5) < 0.04}
             className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
               Math.abs(motorRatio - 0.5) < 0.04
                 ? "bg-[var(--brand-accent)] text-white"
                 : "border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
-            Mid-Link (0.50 L)
+            Mid-Arm (0.50 L)
           </button>
           <button
             type="button"
             onClick={() => setMotorRatio(0.95)}
+            aria-pressed={motorRatio >= 0.9}
             className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
               motorRatio >= 0.9
                 ? "bg-[var(--brand-accent)] text-white"
@@ -126,16 +135,25 @@ export function InertiaSwingSandbox() {
         </button>
       </div>
 
+      {/* Real-world design takeaway banner */}
+      <div className="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/55 px-4 py-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+        <strong className="font-semibold text-[var(--ink-primary)]">
+          Design Takeaway:
+        </strong>{" "}
+        Why robot dogs &amp; arms hide heavy motors in the shoulder/hip: rotational inertia scales with distance squared (<span className="font-mono">r²</span>), so sliding the motor from wrist (<span className="font-mono">0.95 L</span>) to shoulder (<span className="font-mono">0.05 L</span>) cuts required motor torque dramatically!
+      </div>
+
       <div className="grid divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]">
         {/* Diagram + Torque Comparison */}
         <div className="bg-engineering-grid p-3 lg:col-span-7 flex flex-col gap-3">
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)]/90 p-2">
-            <div className="flex items-center justify-between px-1 pb-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1 px-1 pb-1 text-xs">
               <span className="font-mono font-semibold text-[var(--ink-primary)]">
                 Arm Mass Distribution (L = {LINK_LENGTH.toFixed(2)} m)
               </span>
               <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-                CoM = {stats.comDist.toFixed(2)} m ({(comRatio * 100).toFixed(0)}% L)
+                Center of Mass (CoM) = {stats.comDist.toFixed(2)} m (
+                {(comRatio * 100).toFixed(0)}% L)
               </span>
             </div>
 
@@ -143,7 +161,7 @@ export function InertiaSwingSandbox() {
               viewBox="0 0 360 205"
               className="h-[190px] w-full select-none"
               role="img"
-              aria-label={`Robot link with ${MOTOR_MASS} kg actuator at ${(motorRatio * 100).toFixed(0)} percent of link length and ${payloadMass.toFixed(1)} kg tip payload`}
+              aria-label={`Robot arm link with ${MOTOR_MASS} kg motor at ${(motorRatio * 100).toFixed(0)} percent of arm length, ${payloadMass.toFixed(1)} kg gripper payload, and Center of Mass at ${stats.comDist.toFixed(2)} meters`}
             >
               {/* Swing arc indicator */}
               <path
@@ -239,14 +257,14 @@ export function InertiaSwingSandbox() {
                   strokeWidth={1.5}
                 />
                 <text
-                  x={0}
+                  x={comLabelOffsetX}
                   y={-18}
-                  textAnchor="middle"
-                  fontSize="9.5"
+                  textAnchor={comAnchor}
+                  fontSize="9"
                   fill="var(--axis-y)"
                   className="font-mono font-semibold"
                 >
-                  CoM
+                  Center of Mass (CoM)
                 </text>
               </g>
 
@@ -279,7 +297,7 @@ export function InertiaSwingSandbox() {
                 Required Peak Shoulder Torque (τ = I · α)
               </span>
               <span className="rounded bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--brand-accent)]">
-                {stats.multiplier.toFixed(1)}× baseline
+                {stats.multiplier.toFixed(1)}× shoulder baseline
               </span>
             </div>
 
@@ -287,7 +305,7 @@ export function InertiaSwingSandbox() {
               <div>
                 <div className="mb-1 flex justify-between text-[11px]">
                   <span className="text-[var(--ink-secondary)]">
-                    Current placement (r = {motorRatio.toFixed(2)} L)
+                    Current motor placement (r = {motorRatio.toFixed(2)} L)
                   </span>
                   <span className="font-mono font-semibold text-[var(--ink-primary)]">
                     {stats.torqueCurrent.toFixed(2)} N·m
@@ -326,8 +344,11 @@ export function InertiaSwingSandbox() {
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50 p-3 space-y-3">
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="motor-placement" className="font-medium text-[var(--ink-primary)]">
-                  Actuator placement along link
+                <label
+                  htmlFor="motor-placement"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Motor Placement Along Arm
                 </label>
                 <span className="font-mono text-[var(--brand-accent)]">
                   {motorRatio.toFixed(2)} L ({stats.r.toFixed(2)} m)
@@ -347,8 +368,11 @@ export function InertiaSwingSandbox() {
 
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="payload-mass" className="font-medium text-[var(--ink-primary)]">
-                  Tip payload mass (m_p)
+                <label
+                  htmlFor="payload-mass"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Gripper Payload Mass (m_p)
                 </label>
                 <span className="font-mono text-[var(--brand-accent)]">
                   {payloadMass.toFixed(1)} kg
@@ -368,8 +392,11 @@ export function InertiaSwingSandbox() {
 
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="target-accel" className="font-medium text-[var(--ink-primary)]">
-                  Target swing acceleration (α)
+                <label
+                  htmlFor="target-accel"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Target Swing Acceleration (α)
                 </label>
                 <span className="font-mono text-[var(--brand-accent)]">
                   {targetAccel} rad/s²
@@ -390,22 +417,28 @@ export function InertiaSwingSandbox() {
 
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50 p-3 space-y-2 text-xs">
             <div className="font-mono text-[11px] font-semibold text-[var(--ink-primary)]">
-              Rotational Inertia Breakdown
+              Rotational Inertia Breakdown (I)
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--ink-secondary)]">Motor (m_m · r²)</span>
+              <span className="text-[var(--ink-secondary)]">
+                Motor Inertia (m_m · r²)
+              </span>
               <span className="font-mono text-[var(--ink-primary)]">
                 {stats.inertiaMotor.toFixed(3)} kg·m²
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--ink-secondary)]">Payload (m_p · L²)</span>
+              <span className="text-[var(--ink-secondary)]">
+                Payload Inertia (m_p · L²)
+              </span>
               <span className="font-mono text-[var(--ink-primary)]">
                 {stats.inertiaPayload.toFixed(3)} kg·m²
               </span>
             </div>
             <div className="flex justify-between border-t border-[var(--border-subtle)] pt-1.5 font-semibold">
-              <span className="text-[var(--ink-primary)]">Total I = m_m r² + m_p L²</span>
+              <span className="text-[var(--ink-primary)]">
+                Total Inertia (I = m_m r² + m_p L²)
+              </span>
               <span className="font-mono text-[var(--brand-accent)]">
                 {stats.inertiaTotal.toFixed(3)} kg·m²
               </span>

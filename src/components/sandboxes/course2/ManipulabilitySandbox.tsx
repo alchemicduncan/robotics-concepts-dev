@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 
 const L1 = 0.95;
@@ -8,6 +8,7 @@ const L2 = 0.78;
 const DEG = Math.PI / 180;
 
 export function ManipulabilitySandbox() {
+  const uid = useId();
   const [theta1, setTheta1] = useState(30);
   const [theta2, setTheta2] = useState(65);
   const [forceX, setForceX] = useState(14);
@@ -110,15 +111,17 @@ export function ManipulabilitySandbox() {
           {kin.nearSingularity ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 font-semibold text-amber-700 dark:text-amber-300">
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-              Near Singularity (σ_min / σ_max = {kin.ratio.toFixed(2)})
+              Near Singularity — Arm Nearly Straight, Outward Speed Collapses! (σ_min/σ_max ={" "}
+              {kin.ratio.toFixed(2)})
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-              Well-Conditioned (σ_min / σ_max = {kin.ratio.toFixed(2)})
+              Well-Conditioned — Balanced Speed Oval (Roundness σ_min/σ_max ={" "}
+              {kin.ratio.toFixed(2)})
             </span>
           )}
           <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-            κ = {Number.isFinite(kin.cond) ? kin.cond.toFixed(2) : "∞"}
+            Stretch Ratio (κ) = {Number.isFinite(kin.cond) ? kin.cond.toFixed(2) : "∞"}
           </span>
         </div>
 
@@ -146,12 +149,12 @@ export function ManipulabilitySandbox() {
 
       <div className="grid divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]">
         {/* SVG Arm & Manipulability Ellipse */}
-        <div className="bg-engineering-grid p-3 lg:col-span-7 flex flex-col justify-between">
+        <div className="bg-engineering-grid p-3 lg:col-span-7 flex flex-col justify-between gap-2">
           <svg
             viewBox="0 0 420 320"
-            className="h-[290px] w-full select-none"
+            className="h-[285px] w-full select-none"
             role="img"
-            aria-label="2-link planar robot arm showing velocity manipulability ellipse and applied tip force vector"
+            aria-label="2-link planar robot arm showing green speed oval (velocity manipulability ellipse) and red applied tip force vector"
           >
             <defs>
               <marker
@@ -250,130 +253,167 @@ export function ManipulabilitySandbox() {
             <circle cx={tipSvg.x} cy={tipSvg.y} r={4.5} fill="var(--brand-accent)" />
 
             {/* Legend */}
-            <g transform="translate(12, 16)" fontSize={10} className="font-mono">
+            <g transform="translate(12, 16)" fontSize={9.5} className="font-mono">
               <circle cx={5} cy={0} r={4} fill="var(--axis-y)" fillOpacity={0.35} stroke="var(--axis-y)" strokeWidth={1.4} />
               <text x={14} y={3} fill="var(--ink-secondary)">
-                Velocity manipulability ellipse
+                Green oval = how fast the hand can move in each direction
               </text>
               <line x1={1} y1={16} x2={11} y2={16} stroke="var(--axis-x)" strokeWidth={2} />
               <text x={14} y={19} fill="var(--ink-secondary)">
-                Tip force F = ({forceX}, {forceY}) N
+                Red arrow = external push force F = ({forceX}, {forceY}) N
               </text>
             </g>
           </svg>
+
+          <p className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)]/95 px-3 py-2 text-xs text-[var(--ink-secondary)]">
+            <strong className="text-[var(--ink-primary)]">What to try:</strong> Click{" "}
+            <strong className="text-[var(--ink-primary)]">Jump to Singularity</strong> to flatten the speed oval and watch required joint speeds spike!
+          </p>
         </div>
 
         {/* Controls, Jacobian & Torque Bars */}
         <div className="flex flex-col justify-between gap-3 p-4 lg:col-span-5">
           <div className="grid gap-2.5">
-            <label className="block text-xs">
+            <div className="text-xs">
               <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                <span>Shoulder θ₁</span>
+                <label htmlFor={`${uid}-theta1`}>
+                  Shoulder Angle (<span className="font-mono">θ₁</span>)
+                </label>
                 <span className="font-mono text-[var(--brand-accent)]">{theta1}°</span>
               </div>
               <input
+                id={`${uid}-theta1`}
                 type="range"
                 min={-140}
                 max={140}
                 step={1}
                 value={theta1}
                 onChange={(e) => setTheta1(Number(e.target.value))}
-                className="w-full"
+                className="w-full cursor-pointer"
               />
-            </label>
+            </div>
 
-            <label className="block text-xs">
+            <div className="text-xs">
               <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                <span>Elbow θ₂</span>
+                <label htmlFor={`${uid}-theta2`}>
+                  Elbow Angle (<span className="font-mono">θ₂</span>)
+                </label>
                 <span className="font-mono text-[var(--brand-accent)]">{theta2}°</span>
               </div>
               <input
+                id={`${uid}-theta2`}
                 type="range"
                 min={-170}
                 max={170}
                 step={1}
                 value={theta2}
                 onChange={(e) => setTheta2(Number(e.target.value))}
-                className="w-full"
+                className="w-full cursor-pointer"
               />
-            </label>
+            </div>
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <label className="block text-xs">
+              <div className="text-xs">
                 <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                  <span>Force Fₓ</span>
+                  <label htmlFor={`${uid}-fx`}>
+                    Push Force X (<span className="font-mono">Fₓ</span>)
+                  </label>
                   <span className="font-mono text-[var(--axis-x)]">{forceX} N</span>
                 </div>
                 <input
+                  id={`${uid}-fx`}
                   type="range"
                   min={-30}
                   max={30}
                   step={1}
                   value={forceX}
                   onChange={(e) => setForceX(Number(e.target.value))}
-                  className="w-full"
+                  className="w-full cursor-pointer"
                 />
-              </label>
+              </div>
 
-              <label className="block text-xs">
+              <div className="text-xs">
                 <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                  <span>Force Fᵧ</span>
+                  <label htmlFor={`${uid}-fy`}>
+                    Push Force Y (<span className="font-mono">Fᵧ</span>)
+                  </label>
                   <span className="font-mono text-[var(--axis-x)]">{forceY} N</span>
                 </div>
                 <input
+                  id={`${uid}-fy`}
                   type="range"
                   min={-30}
                   max={30}
                   step={1}
                   value={forceY}
                   onChange={(e) => setForceY(Number(e.target.value))}
-                  className="w-full"
+                  className="w-full cursor-pointer"
                 />
-              </label>
+              </div>
             </div>
           </div>
 
           {/* Live Jacobian & Singular Values */}
-          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 font-mono text-xs">
-            <div className="mb-1.5 flex justify-between text-[11px] text-[var(--ink-muted)]">
-              <span>Jacobian J(q) [m/rad]</span>
-              <span>
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 font-mono text-xs space-y-1.5">
+            <div className="flex flex-wrap justify-between gap-1 text-[11px] text-[var(--ink-primary)]">
+              <span className="font-semibold">Jacobian J(q) [m/rad]</span>
+              <span className="text-[var(--ink-muted)]">
                 σ_max={kin.sigmaMax.toFixed(2)} · σ_min={kin.sigmaMin.toFixed(2)}
               </span>
             </div>
+            <p className="font-sans text-[11px] leading-snug text-[var(--ink-muted)]">
+              2×2 table mapping [shoulder, elbow] speeds → [x, y] hand speed
+            </p>
             <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-center text-[var(--ink-primary)]">
               <div className="rounded bg-[var(--surface-card)] px-2 py-1">
+                <span className="block font-sans text-[9.5px] text-[var(--ink-muted)]">
+                  Shoulder → vₓ
+                </span>
                 {kin.J[0][0].toFixed(3)}
               </div>
               <div className="rounded bg-[var(--surface-card)] px-2 py-1">
+                <span className="block font-sans text-[9.5px] text-[var(--ink-muted)]">
+                  Elbow → vₓ
+                </span>
                 {kin.J[0][1].toFixed(3)}
               </div>
               <div className="rounded bg-[var(--surface-card)] px-2 py-1">
+                <span className="block font-sans text-[9.5px] text-[var(--ink-muted)]">
+                  Shoulder → vᵧ
+                </span>
                 {kin.J[1][0].toFixed(3)}
               </div>
               <div className="rounded bg-[var(--surface-card)] px-2 py-1">
+                <span className="block font-sans text-[9.5px] text-[var(--ink-muted)]">
+                  Elbow → vᵧ
+                </span>
                 {kin.J[1][1].toFixed(3)}
               </div>
             </div>
           </div>
 
           {/* Joint Torque Bars: tau = J^T F */}
-          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3 text-xs">
-            <div className="mb-2 flex items-center justify-between">
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3 text-xs space-y-1.5">
+            <div className="flex items-center justify-between">
               <span className="font-semibold text-[var(--ink-primary)]">
-                Holding Joint Torques (τ = Jᵀ F)
+                Holding Joint Torques (<span className="font-mono">τ = Jᵀ F</span>)
               </span>
               <span className="font-mono text-[11px] text-[var(--ink-muted)]">N·m</span>
             </div>
+            <p className="text-[11px] leading-snug text-[var(--ink-muted)]">
+              Motor torque needed at Shoulder (<span className="font-mono">τ₁</span>) &amp; Elbow (
+              <span className="font-mono">τ₂</span>) to hold against red force{" "}
+              <span className="font-mono">F</span>
+            </p>
             {[
-              { label: "τ₁ (Shoulder)", value: kin.tau1 },
-              { label: "τ₂ (Elbow)", value: kin.tau2 },
+              { label: "Shoulder Torque (τ₁)", value: kin.tau1 },
+              { label: "Elbow Torque (τ₂)", value: kin.tau2 },
             ].map((item) => {
               const pct = Math.min(100, (Math.abs(item.value) / maxTorqueBar) * 100);
               return (
                 <div key={item.label} className="mb-1.5 last:mb-0">
                   <div className="mb-0.5 flex justify-between font-mono text-[11px]">
-                    <span className="text-[var(--ink-secondary)]">{item.label}</span>
+                    <span className="font-sans text-[var(--ink-secondary)]">{item.label}</span>
                     <span className="font-semibold text-[var(--ink-primary)]">
                       {item.value >= 0 ? "+" : ""}
                       {item.value.toFixed(2)} N·m

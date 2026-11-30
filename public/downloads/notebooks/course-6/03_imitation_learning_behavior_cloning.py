@@ -27,12 +27,17 @@ def _(mo):
     mo.md(r"""
     # Module 6.3: Imitation Learning & Behavior Cloning
 
-    In human teleoperation, two subtle failure modes show up as soon as you deploy a cloned policy:
+    In **BC** (*Behavior Cloning* from human teleoperation), two subtle failure modes show up as soon as you deploy a cloned policy:
 
-    1. **Compounding Covariate Shift:** tiny execution errors nudge the robot off the demonstrated path; unseen states cause slightly worse predictions, growing error over the episode.
-    2. **Multimodal Mode Averaging:** if human demos go *either* left *or* right around a mug, a plain MSE regression model predicts the average — steering straight into the obstacle!
+    1. **Compounding Covariate Shift:** tiny execution errors nudge the robot into **OOD** (*Out-Of-Distribution*) states outside the demos; slightly worse predictions compound step after step.
+    2. **Multimodal Mode Averaging:** if human demos go *either* left (`-x`) *or* right (`+x`) around a mug, a plain **MSE** (*Mean Squared Error*) regression model predicts the conditional mean — steering straight down the middle (`x = 0`) into the obstacle!
 
-    Here we compare **Single-Step MSE**, **Action Chunking (MSE)**, and a **Diffusion-Style Multimodal Policy (Chunked)**.
+    > **Interactive Model Note:** So the sliders respond instantaneously in browser WASM without waiting on neural network training, the interactive plot below runs an **instant analytical behavioral model** of **Single-Step MSE**, **Action Chunking (MSE)**, and **Diffusion Policy (Chunked)** using kernel-weighted demo lookups. Then, in the **Exercise Sandbox** at the bottom, you'll fit a **genuine `np.linalg.lstsq` MSE regression model** directly on the bimodal demos to watch least-squares mode averaging happen first-hand!
+
+    ### Python & NumPy Decoder
+    - **`np.stack([xs, ys], axis=1)`:** Combines two `(steps,)` arrays into one `(steps, 2)` trajectory of `[x, y]` points; stacking `24` demos produces shape `(24, 40, 2)`.
+    - **`np.tensordot(weights, demos_slice, axes=(0, 0))`:** Computes a weighted average across demonstrations! `weights` has shape `(24,)` and `demos[:, step : step + H + 1, :]` has shape `(24, H + 1, 2)`. Contracting axis `0` with axis `0` sums `weights[i] * demos_slice[i]` over `i = 0..23`, returning a single `(H + 1, 2)` averaged trajectory chunk.
+    - **`np.linalg.lstsq(Phi, targets, rcond=None)`:** Fits linear least-squares weights `w` minimizing exact Mean Squared Error `mean((Phi @ w - targets)**2)`.
     """)
     return
 
@@ -64,7 +69,7 @@ def _(np):
         left_ratio: float = 0.5,
         seed: int = 12,
     ):
-        """Roll out BC / ACT / Diffusion-style multimodal policy around the obstacle."""
+        """Analytical behavioral model of BC / Action-Chunked MSE / Diffusion rollout around an obstacle."""
         rng = np.random.default_rng(seed)
         demos = generate_human_demos(left_ratio=left_ratio, seed=3)
         steps = demos.shape[1] - 1
@@ -97,6 +102,8 @@ def _(np):
                     ref_slice = mode_demos[idx_best, step : step + horizon + 1, :]
                 else:
                     # Plain MSE averages nearby demonstrations (catastrophic between modes!)
+                    # weights: (24,) | demos slice: (24, horizon + 1, 2)
+                    # tensordot(..., axes=(0, 0)) contracts axis 0 -> weighted-mean chunk of shape (horizon + 1, 2)
                     weights = np.exp(-dists**2 / 0.18)
                     weights /= np.sum(weights) + 1e-8
                     mean_traj = np.tensordot(weights, demos[:, step : step + horizon + 1, :], axes=(0, 0))
@@ -222,28 +229,48 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Bias the dataset (`left_ratio = 0.8`):** Call `rollout_imitation_policy("Action Chunking (MSE)", left_ratio=0.8)` and check whether MSE regression still clips the obstacle when 80% of demos go left.
-    2. **Chunk horizon sweep:** Loop `chunk_size` over `[1, 2, 4, 8, 12, 16]` for `"Diffusion Policy (Chunked)"` under `exec_noise = 0.025` and compare final path deviations.
+    1. **Fit a real MSE regressor (`np.linalg.lstsq`) on bimodal demos:** Inspect the 10-line least-squares regression fit in the sandbox below, which trains a polynomial regressor `x_hat(y)` on all 24 left/right human trajectories (`left_ratio = 0.5`). Notice how exact MSE minimization averages `-x` (left) and `+x` (right) straight into `x ≈ 0.0` — right through the mug at `(0.0, 0.50)`!
+    2. **Break the 50/50 tie (`left_ratio` sweep):** Change `_fit_left_ratio` in Exercise 2 from `0.5` to `0.8` or `1.0` and check what `left_ratio` is needed before the fitted MSE curve finally clears `OBSTACLE_RADIUS = 0.16 m`!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    Because left demos peak at `x ≈ -0.34 m` and right demos peak at `x ≈ +0.34 m` when passing `y = 0.50 m`, a regressor trained with MSE predicts the weighted mean `(1 - 2 * left_ratio) * 0.34`! At `left_ratio = 0.5`, `x_hat(0.5) ≈ 0.0 m` (dead-center hit); even at `left_ratio = 0.7`, `|x_hat(0.5)| ≈ 0.136 m < 0.16 m` still clips the mug! Try `_fit_left_ratio = 0.85` to see it clear.
+    </details>
     """)
     return
 
 
 @app.cell
-def _(np, rollout_imitation_policy):
+def _(OBSTACLE_RADIUS, generate_human_demos, np, rollout_imitation_policy):
     # Exercise sandbox — edit and run!
-    _, _, _, _col_bias, _dist_bias = rollout_imitation_policy(
-        "Action Chunking (MSE)", chunk_size=8, exec_noise=0.015, left_ratio=0.8
-    )
-    print(f"80/20 MSE Action Chunking collided={_col_bias}, min clearance={_dist_bias*100:.1f} cm")
+    # --- Exercise 1: Genuine `np.linalg.lstsq` MSE regression fit on bimodal demos ---
+    _demos_50 = generate_human_demos(n_per_mode=12, left_ratio=0.5, seed=3)  # (24, 40, 2)
+    _all_xs = _demos_50[:, :, 0].ravel()  # Flatten all (24 * 40 = 960) lateral X coordinates
+    _all_ys = _demos_50[:, :, 1].ravel()  # Flatten all 960 forward Y progress coordinates
+    # Cubic polynomial features Phi(y) = [1, y, y^2, y^3], shape (960, 4)
+    _Phi = np.column_stack([np.ones_like(_all_ys), _all_ys, _all_ys**2, _all_ys**3])
+    _w_mse, _, _, _ = np.linalg.lstsq(_Phi, _all_xs, rcond=None)
+    # Predict lateral X right at the mug's forward position y = 0.50:
+    _x_mse_at_mug = float(np.array([1.0, 0.5, 0.25, 0.125]) @ _w_mse)
+    assert abs(_x_mse_at_mug) < OBSTACLE_RADIUS
+    print(f"[Ex 1] Fitted MSE regressor at y=0.50 predicts x = {_x_mse_at_mug:+.4f} m -> STRAIGHT INTO MUG (|x| < {OBSTACLE_RADIUS} m)!")
 
-    for _h in [1, 2, 4, 8, 12, 16]:
+    # --- Exercise 2: Tweak `_fit_left_ratio` (try 0.85 or 1.0!) & compare Diffusion horizons ---
+    _fit_left_ratio = 0.80  # Try 0.50, 0.70, 0.85, or 1.00!
+    _demos_skew = generate_human_demos(n_per_mode=12, left_ratio=_fit_left_ratio, seed=3)
+    _ys_s = _demos_skew[:, :, 1].ravel()
+    _xs_s = _demos_skew[:, :, 0].ravel()
+    _w_skew, _, _, _ = np.linalg.lstsq(np.column_stack([np.ones_like(_ys_s), _ys_s, _ys_s**2, _ys_s**3]), _xs_s, rcond=None)
+    _x_skew_mid = float(np.array([1.0, 0.5, 0.25, 0.125]) @ _w_skew)
+    print(f"[Ex 2] With left_ratio={_fit_left_ratio:.2f}, fitted MSE midpoint x = {_x_skew_mid:+.3f} m ({'CLEAR' if abs(_x_skew_mid) > OBSTACLE_RADIUS else 'COLLISION'})")
+
+    for _h in [1, 4, 8, 16]:
         _errs_h = [
-            rollout_imitation_policy(
-                "Diffusion Policy (Chunked)", chunk_size=_h, exec_noise=0.025, seed=_s
-            )[2][-1] * 100.0
+            rollout_imitation_policy("Diffusion Policy (Chunked)", chunk_size=_h, exec_noise=0.025, seed=_s)[2][-1] * 100.0
             for _s in range(10)
         ]
-        print(f"H={_h:2d} -> mean final deviation: {np.mean(_errs_h):.2f} cm")
+        print(f"  Diffusion H={_h:2d} -> mean final deviation: {np.mean(_errs_h):.2f} cm")
     return
 
 

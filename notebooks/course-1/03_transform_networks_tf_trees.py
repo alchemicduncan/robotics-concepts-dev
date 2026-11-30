@@ -27,7 +27,18 @@ def _(mo):
     mo.md(r"""
     # Module 1.3: Transform Networks (TF Trees)
 
-    Packing translation and rotation into a single 3×3 **homogeneous matrix** lets us store every parent-child relationship in a tree and ask: *"Where is frame A expressed inside frame B?"*
+    Packing 2D translation and rotation (**SE(2)** — the *Special Euclidean group in 2D*, i.e., rigid 2D poses) into a single 3×3 **homogeneous matrix** lets a **TF Tree** (*Transform Tree*, popularized by ROS) store every parent-child relationship and answer: *"Where is frame A expressed inside frame B?"*
+
+    ### Python & NumPy Decoder
+    - **Anatomy of a 3×3 homogeneous matrix `T`:**
+      ```text
+      T = [ cos(θ)  -sin(θ) | x ]   <- T[:2, :2] is the 2x2 rotation block R
+          [ sin(θ)   cos(θ) | y ]   <- T[:2, 2]  is the [x, y] position column t
+          [   0        0    | 1 ]   <- extra 1 lets matrix multiply (@) add translations!
+      ```
+    - **`A @ B` & `np.eye(3)`:** Multiplying `T_a_b @ T_b_c` chains coordinate frames end-to-end (`b` cancels out, leaving `T_a_c`). `np.eye(3)` is the 3×3 identity pose (zero shift, zero rotation).
+    - **`np.arctan2(y, x)` — `y` comes FIRST, `x` SECOND!** Computes a 4-quadrant-safe `atan(y / x)` in radians. Since column 0 of `T` is `[cos(θ), sin(θ), 0]`, `np.arctan2(T[1, 0], T[0, 0])` recovers `θ`.
+    - **`LCA` (*Lowest Common Ancestor*):** In `TFTree.lookup`, `lca` finds the deepest shared parent of two frames — just like finding the closest shared parent `<div>` in the browser DOM or `git merge-base` between two Git branches!
     """)
     return
 
@@ -44,12 +55,12 @@ def _(np):
         ], dtype=float)
 
     def invert_se2(T):
-        """Exact rigid-body inverse of a 3x3 SE(2) transform."""
-        R = T[:2, :2]
-        t = T[:2, 2]
+        """Exact rigid-body inverse of a 3x3 SE(2) transform (no general matrix inverse needed!)."""
+        R = T[:2, :2]  # Upper-left 2x2 rotation matrix
+        t = T[:2, 2]   # Upper-right [x, y] translation vector
         inv = np.eye(3, dtype=float)
-        inv[:2, :2] = R.T
-        inv[:2, 2] = -(R.T @ t)
+        inv[:2, :2] = R.T          # Transpose reverses the rotation
+        inv[:2, 2] = -(R.T @ t)    # Undo translation, expressed in the rotated frame
         return inv
 
     class TFTree:
@@ -76,6 +87,7 @@ def _(np):
             """Return T_target<-source and a readable list of chained steps."""
             p_tgt = self.path_to_root(target_frame)
             p_src = self.path_to_root(source_frame)
+            # Find LCA (Lowest Common Ancestor) index where the two root-paths diverge
             lca = 0
             while (
                 lca + 1 < len(p_tgt)
@@ -86,12 +98,14 @@ def _(np):
 
             T = np.eye(3, dtype=float)
             steps = []
+            # Walk UP from target_frame to LCA using inverted parent->child transforms
             for i in range(len(p_tgt) - 1, lca, -1):
                 child = p_tgt[i]
                 parent, T_p_c = self.edges[child]
                 T = T @ invert_se2(T_p_c)
                 steps.append(f"(T_{parent}->{child})^-1")
 
+            # Walk DOWN from LCA to source_frame using forward parent->child transforms
             for i in range(lca, len(p_src) - 1):
                 child = p_src[i + 1]
                 parent, T_p_c = self.edges[child]
@@ -163,7 +177,13 @@ def _(mo):
     ## Try this on your own
 
     1. **Add a `gripper_tip` frame:** Attach a new child frame `"gripper_tip"` to `"wrist"` at `(0.28, 0.0, 0.0)` and look up where `"mug"` is in `"gripper_tip"`.
-    2. **Check inverse symmetry:** Verify that `tree.lookup("camera", "mug")[0] @ tree.lookup("mug", "camera")[0]` equals the 3×3 identity matrix.
+    2. **Check inverse symmetry:** Pick *any* pair of frames `(frame_a, frame_b)` and verify that `tree.lookup(frame_a, frame_b)[0] @ tree.lookup(frame_b, frame_a)[0]` equals the 3×3 identity matrix `np.eye(3)`.
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    Lookup returns a `(T_matrix, steps_list)` tuple, so `[0]` grabs the 3×3 NumPy matrix. Multiply `_T_ab @ _T_ba` and test `np.allclose(_T_ab @ _T_ba, np.eye(3))` — try changing `_frame_a` and `_frame_b` to `"gripper_tip"` and `"table"`!
+    </details>
     """)
     return
 
@@ -180,12 +200,17 @@ def _(TFTree, make_se2, np):
     _ex_tree.add_edge("world", "table", make_se2(0.95, 0.35, 0.0))
     _ex_tree.add_edge("table", "mug", make_se2(0.25, 0.18, np.deg2rad(18)))
 
-    _T_ab, _ = _ex_tree.lookup("camera", "mug")
-    _T_ba, _ = _ex_tree.lookup("mug", "camera")
-    assert np.allclose(_T_ab @ _T_ba, np.eye(3))
+    # --- Exercise 1: Worked mug lookup in gripper_tip frame ---
+    _T_tip_mug, _tip_steps = _ex_tree.lookup("gripper_tip", "mug")
+    print("[Ex 1] Mug in gripper_tip frame (x, y):", np.round(_T_tip_mug[:2, 2], 3), "| chain:", " · ".join(_tip_steps))
 
-    _T_tip_mug, _ = _ex_tree.lookup("gripper_tip", "mug")
-    print("Mug in gripper_tip frame (x, y):", np.round(_T_tip_mug[:2, 2], 3))
+    # --- Exercise 2: Inverse symmetry check (try changing these frame names!) ---
+    _frame_a, _frame_b = "camera", "mug"
+    _T_ab, _ = _ex_tree.lookup(_frame_a, _frame_b)
+    _T_ba, _ = _ex_tree.lookup(_frame_b, _frame_a)
+    _product = _T_ab @ _T_ba
+    assert np.allclose(_product, np.eye(3))
+    print(f"[Ex 2] T_{_frame_a}<-{_frame_b} @ T_{_frame_b}<-{_frame_a} == I_3:", np.allclose(_product, np.eye(3)))
     return
 
 

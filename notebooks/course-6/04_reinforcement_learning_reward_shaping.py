@@ -27,11 +27,18 @@ def _(mo):
     mo.md(r"""
     # Module 6.4: Reinforcement Learning & Reward Shaping
 
-    In Reinforcement Learning, the policy optimizes *exactly* what your reward equation asks for — loopholes included. Here we inspect a 2D reaching reward landscape with four common terms:
+    In **RL** (*Reinforcement Learning*), the policy optimizes *exactly* what your reward equation asks for — loopholes included. Here we inspect a 2D reaching reward landscape with four common terms:
 
     $$r_t = -w_{\text{dist}}\,\|p_t - p_{\text{goal}}\| + R_{\text{goal}}\,\mathbb{I}[\text{in goal}] - w_{\text{act}}\,\|a_t\|^2 - w_{\text{rate}}\,\|a_t - a_{t-1}\|^2$$
 
-    Watch how tweaking those weights flips an optimal policy between **Clean Reach**, **Lazy / Reward Hacking**, and **Overshoot / Oscillating**.
+    Watch how tweaking those weights flips a policy between **Clean Reach**, **Lazy / Reward Hacking**, and **Overshoot / Oscillating**.
+
+    > **Interactive Model Note:** Training a neural RL policy (such as PPO or SAC) from scratch takes thousands of rollouts per slider tick. So that you can explore the reward phase diagram live in browser WASM, `simulate_rl_reach` runs an **instant analytical behavioral model** of the converged policy regime while evaluating the **exact per-step reward equation $r_t$** above at every timestep!
+
+    ### Python & NumPy Decoder
+    - **`np.meshgrid(vals, vals)`:** Turns a 1D coordinate list of length `45` into two `(45, 45)` 2D coordinate tables `(_gx, _gy)` so Matplotlib's `contourf` can evaluate and color the reward across the whole arena in one vectorized expression.
+    - **`np.where(cond, a, b)`:** Elementwise ternary operator (`cond ? a : b` in TypeScript), implementing the indicator bonus $\mathbb{I}[\text{dist} \le R_{\text{goal}}]$ across the entire `(45, 45)` grid!
+    - **Low-pass action filter `alpha * acc + (1 - alpha) * prev_acc`:** Exponential moving average (`alpha ∈ (0, 1]`) showing how a higher `action_rate_pen` smooths out sudden acceleration jumps `||a_t - a_{t-1}||²`.
     """)
     return
 
@@ -49,7 +56,7 @@ def _(np):
         action_rate_pen: float = 0.25,
         start_pos=None,
     ):
-        """Simulate greedy optimal-control reaching shaped by RL reward weights."""
+        """Instant analytical behavioral model of converged RL reaching regimes under reward shaping."""
         start = START_POS.copy() if start_pos is None else np.array(start_pos, dtype=float)
         guided_benefit = dense_w * 1.35 + (
             sparse_bonus * 0.06 if dense_w >= 0.15 else sparse_bonus * 0.012
@@ -221,27 +228,39 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Map the reward phase diagram:** Sweep `dense_w` across `[0.2, 0.6, 1.0, 1.6, 2.4]` and `action_pen` across `[0.05, 0.3, 0.8, 1.5, 2.2]` to see where `Clean Reach` lives between `Lazy / Reward Hacking` and `Overshoot / Oscillating`.
-    2. **Curriculum staging test:** Test starting far away at `start_pos=(-1.0, -1.0)` vs. close `start_pos=(0.3, 0.25)` with `dense_w = 0.1` — notice why sparse-only RL struggles until a curriculum brings early stages closer to the goal.
+    1. **Map the reward phase diagram:** Sweep `dense_w` across `[0.2, 0.8, 1.5, 2.4]` and `action_pen` across `[0.05, 0.30, 1.00, 2.00]` to see where `Clean Reach` lives between `Lazy / Reward Hacking` and `Overshoot / Oscillating`.
+    2. **Curriculum staging test (`start_pos` sweep):** With weak dense guidance (`dense_w = 0.1`), compare starting far away at `(-1.0, -1.0)` vs. an early-curriculum spawn right outside the goal at `(0.60, 0.52)` (`GOAL_POS = (0.70, 0.60)`, `GOAL_R = 0.14 m`)!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    When `dense_w = 0.1` is tiny, an agent spawned far away at `(-1.0, -1.0)` never stumbles into the sparse goal circle (`dist <= 0.14 m`), so it gives up (`Lazy / Reward Hacking`) to save action energy! Spawning close at `(0.60, 0.52)` lets the agent collect the `+12.0` sparse goal bonus immediately — which is how **curriculum learning** bootstraps sparse-reward RL before gradually moving `start_pos` backward!
+    </details>
     """)
     return
 
 
 @app.cell
-def _(simulate_rl_reach):
+def _(GOAL_R, simulate_rl_reach):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked reward-shaping phase diagram ---
     _dense_list = [0.2, 0.8, 1.5, 2.4]
     _act_list = [0.05, 0.30, 1.00, 2.00]
+    print("[Ex 1] Reward Phase Diagram (dense_w vs. action_pen):")
     for _dw in _dense_list:
-        _row_str = f"dense={_dw:.1f}: "
+        _row_str = f"  dense={_dw:.1f}: "
         for _ap in _act_list:
             _, _, _, _, _d_ex, _r_ex, _ = simulate_rl_reach(_dw, 10.0, _ap, 0.25)
             _tag = "CLEAN" if _d_ex == "Clean Reach" else ("LAZY " if "Lazy" in _d_ex else "OSCIL")
             _row_str += f"[act={_ap:.2f} -> {_tag} ({_r_ex:5.1f})]  "
         print(_row_str)
 
-    _, _, _, _, _d_far, _, _dist_far = simulate_rl_reach(0.1, 12.0, 0.2, 0.2, start_pos=(-1.0, -1.0))
-    print(f"\nSparse-ish curriculum check from (-1, -1): {_d_far}, final dist={_dist_far:.2f} m")
+    # --- Exercise 2: Curriculum staging check (far spawn vs. near spawn under sparse-ish reward) ---
+    _, _, _, _, _d_far, _ret_far, _dist_far = simulate_rl_reach(0.1, 12.0, 0.2, 0.2, start_pos=(-1.0, -1.0))
+    _, _, _, _, _d_near, _ret_near, _dist_near = simulate_rl_reach(0.1, 12.0, 0.2, 0.2, start_pos=(0.60, 0.52))
+    assert _dist_near <= GOAL_R < _dist_far
+    print(f"\n[Ex 2] Far spawn (-1.0, -1.0)  -> final dist={_dist_far:.2f} m (misses goal), return={_ret_far:+.1f}")
+    print(f"[Ex 2] Near spawn (0.60, 0.52) -> final dist={_dist_near:.2f} m (IN GOAL <= {GOAL_R} m!), return={_ret_near:+.1f}")
     return
 
 

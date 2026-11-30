@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
 
 type BaseType = "diff-drive" | "ackermann" | "omniwheel";
@@ -10,6 +10,7 @@ const TRACK_WIDTH = 0.56;
 const WHEELBASE = 0.72;
 
 export function MobileBaseSandbox() {
+  const uid = useId();
   const [baseType, setBaseType] = useState<BaseType>("diff-drive");
 
   // Diff-drive sliders
@@ -118,13 +119,13 @@ export function MobileBaseSandbox() {
         <div
           role="group"
           aria-label="Mobile base drive kinematics"
-          className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
+          className="inline-flex flex-wrap rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
         >
           {(
             [
-              { id: "diff-drive", label: "Diff-Drive" },
-              { id: "ackermann", label: "Ackermann" },
-              { id: "omniwheel", label: "Omniwheel" },
+              { id: "diff-drive", label: "Tank / Roomba (Diff-Drive)" },
+              { id: "ackermann", label: "Car Steering (Ackermann)" },
+              { id: "omniwheel", label: "4-Way Skate (Omniwheel)" },
             ] as const
           ).map((item) => (
             <button
@@ -160,7 +161,7 @@ export function MobileBaseSandbox() {
             viewBox="0 0 420 300"
             className="h-[275px] w-full select-none"
             role="img"
-            aria-label="Top-down mobile base arena showing chassis, wheel angles, instantaneous center of curvature, and 3-second rollout path"
+            aria-label="Top-down mobile base arena showing chassis, wheel angles, turn pivot point (ICC), and 3-second rollout path"
           >
             <defs>
               <marker
@@ -280,7 +281,7 @@ export function MobileBaseSandbox() {
               />
             </g>
 
-            {/* ICC Marker & Radius Line */}
+            {/* Turn Pivot Point (ICC) Marker & Radius Line */}
             {iccSvg && (
               <g>
                 <line
@@ -297,8 +298,8 @@ export function MobileBaseSandbox() {
                   <g transform={`translate(${iccSvg.x}, ${iccSvg.y})`}>
                     <circle cx={0} cy={0} r={5.5} fill="var(--axis-y)" />
                     <circle cx={0} cy={0} r={9} fill="none" stroke="var(--axis-y)" strokeWidth={1.4} opacity={0.55} />
-                    <text x={11} y={4} fontSize={10} fill="var(--axis-y)" className="font-mono font-semibold">
-                      ICC
+                    <text x={11} y={4} fontSize={9.5} fill="var(--axis-y)" className="font-mono font-semibold">
+                      Turn Pivot Point (ICC)
                     </text>
                   </g>
                 )}
@@ -375,8 +376,8 @@ export function MobileBaseSandbox() {
             </g>
 
             {/* Legend */}
-            <text x={14} y={286} fontSize={10} fill="var(--ink-muted)" className="font-mono">
-              Dashed blue: 3.0 s rollout · Green dot: Instantaneous Center of Curvature (ICC)
+            <text x={14} y={286} fontSize={9.5} fill="var(--ink-muted)" className="font-mono">
+              Dashed blue: 3.0 s path · Green dot: Turn Pivot Point (ICC)
             </text>
           </svg>
         </div>
@@ -385,160 +386,185 @@ export function MobileBaseSandbox() {
         <div className="flex flex-col justify-between gap-3 p-4 lg:col-span-5">
           {baseType === "diff-drive" && (
             <div className="grid gap-3">
-              <label className="block text-xs">
+              <div className="text-xs">
                 <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                  <span>Left Wheel Speed (v_L)</span>
+                  <label htmlFor={`${uid}-vleft`}>
+                    Left Wheel Speed (<span className="font-mono">v_L</span>)
+                  </label>
                   <span className="font-mono text-[var(--brand-accent)]">
                     {vLeft.toFixed(2)} m/s
                   </span>
                 </div>
                 <input
+                  id={`${uid}-vleft`}
                   type="range"
                   min={-1.0}
                   max={1.0}
                   step={0.05}
                   value={vLeft}
                   onChange={(e) => setVLeft(Number(e.target.value))}
-                  className="w-full"
+                  className="w-full cursor-pointer"
                 />
-              </label>
-              <label className="block text-xs">
+              </div>
+              <div className="text-xs">
                 <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                  <span>Right Wheel Speed (v_R)</span>
+                  <label htmlFor={`${uid}-vright`}>
+                    Right Wheel Speed (<span className="font-mono">v_R</span>)
+                  </label>
                   <span className="font-mono text-[var(--brand-accent)]">
                     {vRight.toFixed(2)} m/s
                   </span>
                 </div>
                 <input
+                  id={`${uid}-vright`}
                   type="range"
                   min={-1.0}
                   max={1.0}
                   step={0.05}
                   value={vRight}
                   onChange={(e) => setVRight(Number(e.target.value))}
-                  className="w-full"
+                  className="w-full cursor-pointer"
                 />
-              </label>
+              </div>
             </div>
           )}
 
           {baseType === "ackermann" && (
             <div className="grid gap-3">
-              <label className="block text-xs">
+              <div className="text-xs">
                 <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                  <span>Drive Speed (v)</span>
+                  <label htmlFor={`${uid}-ackspeed`}>
+                    Drive Speed (<span className="font-mono">v</span>)
+                  </label>
                   <span className="font-mono text-[var(--brand-accent)]">
                     {ackSpeed.toFixed(2)} m/s
                   </span>
                 </div>
                 <input
+                  id={`${uid}-ackspeed`}
                   type="range"
                   min={-1.0}
                   max={1.0}
                   step={0.05}
                   value={ackSpeed}
                   onChange={(e) => setAckSpeed(Number(e.target.value))}
-                  className="w-full"
+                  className="w-full cursor-pointer"
                 />
-              </label>
-              <label className="block text-xs">
+              </div>
+              <div className="text-xs">
                 <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                  <span>Front Steer Angle (δ)</span>
+                  <label htmlFor={`${uid}-steer`}>
+                    Steer Angle (<span className="font-mono">δ</span>)
+                  </label>
                   <span className="font-mono text-[var(--brand-accent)]">{steerDeg}°</span>
                 </div>
                 <input
+                  id={`${uid}-steer`}
                   type="range"
                   min={-38}
                   max={38}
                   step={1}
                   value={steerDeg}
                   onChange={(e) => setSteerDeg(Number(e.target.value))}
-                  className="w-full"
+                  className="w-full cursor-pointer"
                 />
-              </label>
+              </div>
             </div>
           )}
 
           {baseType === "omniwheel" && (
             <div className="grid gap-2.5">
-              <label className="block text-xs">
+              <div className="text-xs">
                 <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                  <span>Forward Speed (vₓ)</span>
+                  <label htmlFor={`${uid}-omnivx`}>
+                    Forward Speed (<span className="font-mono">vₓ</span>)
+                  </label>
                   <span className="font-mono text-[var(--brand-accent)]">
                     {omniVx.toFixed(2)} m/s
                   </span>
                 </div>
                 <input
+                  id={`${uid}-omnivx`}
                   type="range"
                   min={-1.0}
                   max={1.0}
                   step={0.05}
                   value={omniVx}
                   onChange={(e) => setOmniVx(Number(e.target.value))}
-                  className="w-full"
+                  className="w-full cursor-pointer"
                 />
-              </label>
-              <label className="block text-xs">
+              </div>
+              <div className="text-xs">
                 <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                  <span>Lateral Strafe (vᵧ)</span>
+                  <label htmlFor={`${uid}-omnivy`}>
+                    Sideways Speed (<span className="font-mono">vᵧ</span>)
+                  </label>
                   <span className="font-mono text-[var(--axis-y)]">
                     {omniVy.toFixed(2)} m/s
                   </span>
                 </div>
                 <input
+                  id={`${uid}-omnivy`}
                   type="range"
                   min={-1.0}
                   max={1.0}
                   step={0.05}
                   value={omniVy}
                   onChange={(e) => setOmniVy(Number(e.target.value))}
-                  className="w-full"
+                  className="w-full cursor-pointer"
                 />
-              </label>
-              <label className="block text-xs">
+              </div>
+              <div className="text-xs">
                 <div className="mb-1 flex justify-between font-medium text-[var(--ink-primary)]">
-                  <span>Yaw Rate (ω)</span>
+                  <label htmlFor={`${uid}-omniomega`}>
+                    Turn Rate (<span className="font-mono">ω</span>)
+                  </label>
                   <span className="font-mono text-[var(--ink-secondary)]">
                     {omniOmega.toFixed(2)} rad/s
                   </span>
                 </div>
                 <input
+                  id={`${uid}-omniomega`}
                   type="range"
                   min={-1.5}
                   max={1.5}
                   step={0.05}
                   value={omniOmega}
                   onChange={(e) => setOmniOmega(Number(e.target.value))}
-                  className="w-full"
+                  className="w-full cursor-pointer"
                 />
-              </label>
+              </div>
             </div>
           )}
 
           {/* Kinematics Readout */}
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 font-mono text-xs space-y-1.5">
-            <div className="flex justify-between">
-              <span className="text-[var(--ink-muted)]">Constraint Type</span>
-              <span className="font-semibold text-[var(--ink-primary)]">
-                {baseType === "omniwheel" ? "Holonomic (3 DOF)" : "Nonholonomic (vᵧ = 0)"}
+            <div className="flex flex-wrap justify-between gap-1">
+              <span className="font-sans text-[var(--ink-muted)]">Sideways Motion</span>
+              <span className="font-sans font-semibold text-[var(--ink-primary)]">
+                {baseType === "omniwheel"
+                  ? "Can Slide Sideways (Holonomic)"
+                  : "No Sideways Slide (Nonholonomic)"}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[var(--ink-muted)]">Body Twist (vₓ, vᵧ, ω)</span>
+            <div className="flex flex-wrap justify-between gap-1">
+              <span className="font-sans text-[var(--ink-muted)]">
+                Robot Speeds (Forward vₓ, Sideways vᵧ, Spin ω)
+              </span>
               <span className="text-[var(--brand-accent)]">
                 ({sim.vxBody.toFixed(2)}, {sim.vyBody.toFixed(2)}, {sim.omega.toFixed(2)})
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[var(--ink-muted)]">ICC (body frame)</span>
+            <div className="flex flex-wrap justify-between gap-1">
+              <span className="font-sans text-[var(--ink-muted)]">Turn Pivot Point (ICC)</span>
               <span className="text-[var(--axis-y)]">
                 {sim.iccBody
                   ? `(${sim.iccBody.x.toFixed(2)}, ${sim.iccBody.y.toFixed(2)}) m`
-                  : "∞ (pure translation)"}
+                  : "∞ (straight line)"}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[var(--ink-muted)]">3.0s Final Pose</span>
+            <div className="flex flex-wrap justify-between gap-1">
+              <span className="font-sans text-[var(--ink-muted)]">Pose After 3.0 s</span>
               <span className="text-[var(--ink-secondary)]">
                 ({finalPose.x.toFixed(2)}, {finalPose.y.toFixed(2)}) m
               </span>
@@ -547,10 +573,10 @@ export function MobileBaseSandbox() {
 
           <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
             {baseType === "diff-drive"
-              ? "Differential drive cannot slide sideways (vᵧ = 0), yet equal-and-opposite wheel speeds let it spin in place with ICC at (0, 0)."
+              ? "A Tank / Roomba has No Sideways Slide (vᵧ = 0), yet opposite wheel speeds spin it on the spot with Turn Pivot Point (ICC) right at (0, 0)."
               : baseType === "ackermann"
-                ? "Ackermann steering ties yaw rate ω = (v/L) tan(δ) directly to forward speed — a car cannot turn in place when v = 0."
-                : "Omniwheels allow independent forward, lateral, and rotational velocity commands simultaneously — full 3-DOF planar motion."}
+                ? "Car Steering ties Turn Rate (ω) directly to forward speed and Steer Angle (δ) — a car cannot spin in place when parked (v = 0)."
+                : "4-Way Omniwheels Can Slide Sideways (Holonomic), commanding Forward vₓ, Sideways vᵧ, and Spin ω independently."}
           </p>
         </div>
       </div>

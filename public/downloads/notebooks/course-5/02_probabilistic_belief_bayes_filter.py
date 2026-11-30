@@ -30,6 +30,11 @@ def _(mo):
     Welcome to the companion Python notebook for **Module 5.2**.
 
     Before jumping into ellipses or particle clouds, the cleanest way to see **Bayes filtering** in action is on a 1D hallway grid. Watch how the **Predict** step shifts and smears the probability belief over space, and how the **Update** step multiplies by a landmark likelihood to sharpen the peak back up.
+
+    ### Python & NumPy Decoder
+    - **2D broadcasting `x[:, None] - doors[None, :]`:** `x` has shape `(200,)` (`200` hallway cells) and `doors` has shape `(3,)` (`3` doorways). Indexing with `None` inserts a length-1 dimension: `x[:, None]` has shape `(200, 1)` and `doors[None, :]` has shape `(1, 3)`. Subtracting them broadcasts into a **`(200, 3)` pairwise distance table** without writing any `for` loops! Then `np.min(..., axis=1)` takes the nearest door along each row (`(200,)`).
+    - **`np.roll(belief, shift_cells)` & `np.convolve(..., mode="same")`:** `roll` shifts the probability array forward by `shift_cells` bins, and `convolve` blurs it with a bell-curve `kernel` to model noisy wheel motion.
+    - **Bayes' rule in one line (`posterior = belief * likelihood`):** Here `*` multiplies probability bins element-by-element, and dividing by `posterior.sum()` renormalizes the total probability back to `1.0`.
     """)
     return
 
@@ -37,7 +42,7 @@ def _(mo):
 @app.cell
 def _(np):
     def make_hallway_grid(length=20.0, dx=0.1):
-        """Return 1D grid cell centers and known door landmark locations."""
+        """Return 1D grid cell centers (shape (200,)) and known door locations (shape (3,))."""
         x = np.arange(0.0, length, dx)
         doors = np.array([3.5, 9.5, 15.0])
         return x, doors
@@ -53,15 +58,15 @@ def _(np):
 
         shift_cells = int(round(step_dist / dx))
         shifted = np.roll(belief, shift_cells)
-        shifted[:max(0, shift_cells)] = 0.0
+        shifted[:max(0, shift_cells)] = 0.0  # Clear wrapped-around tail at x=0
         next_bel = np.convolve(shifted, kernel, mode="same")
         total = next_bel.sum()
         return next_bel / total if total > 0 else belief.copy()
 
     def bayes_update(belief, x, doors, door_seen=True, sensor_sigma=0.5):
         """Multiply predicted belief by door-sensor likelihood and renormalize."""
-        # Likelihood of seeing a door at each x
-        dists = np.min(np.abs(x[:, None] - doors[None, :]), axis=1)
+        # x[:, None] - doors[None, :]: (200, 1) - (1, 3) -> (200, 3) pairwise distance grid
+        dists = np.min(np.abs(x[:, None] - doors[None, :]), axis=1)  # (200,) distance to closest door
         p_door = 0.05 + 0.90 * np.exp(-0.5 * (dists / max(1e-3, sensor_sigma)) ** 2)
         likelihood = p_door if door_seen else (1.0 - p_door)
         posterior = belief * likelihood
@@ -144,8 +149,14 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Compare entropy growth vs. shrinkage:** Run 5 steps in `"Predict Only (blind)"` mode vs. `"Predict + Update"` mode in the cell below and print the Shannon entropy $-\sum p \log_2 p$ at each step.
-    2. **Ambiguous door sighting:** Start with a uniform belief, skip `bayes_predict`, and call `bayes_update(..., door_seen=True)` once. Notice the belief has **three** equal peaks — one at each doorway! How many steps of motion + sensing does it take to collapse to one peak?
+    1. **Compare entropy growth vs. shrinkage:** Run 6 steps in `"Predict Only (blind)"` mode vs. `"Predict + Update"` mode in the cell below and print the Shannon entropy $-\sum p \log_2 p$ at each step.
+    2. **Disambiguating three identical doorways:** Start at `_true_x = 3.5` (right in front of Door 1!) with a uniform prior so the first sighting creates **three equal peaks** at `3.5 m`, `9.5 m`, and `15.0 m`. Step forward (`+1.5 m/step`) and check why the unequal spacing (`6.0 m` between Door 1→2 vs. `5.5 m` between Door 2→3) collapses the belief onto the single true position!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    Door 1→2 is `6.0 m` (`4` steps of `1.5 m`), whereas Door 2→3 is `5.5 m`! So after `4` steps (`x = 9.5 m`), the robot sees Door 2 right on schedule — boosting the middle hypothesis while suppressing the Door 2 hypothesis (which landed at `15.5 m`, past Door 3) and Door 3 hypothesis (near the end of the hall)!
+    </details>
     """)
     return
 
@@ -153,9 +164,9 @@ def _(mo):
 @app.cell
 def _(bayes_predict, bayes_update, make_hallway_grid, np, plt):
     # Exercise sandbox — edit and run this cell!
+    # --- Exercise 1: Worked blind vs. Bayes entropy comparison ---
     _x, _doors = make_hallway_grid()
     _bel_uniform = np.ones_like(_x) / len(_x)
-    _bel_after_one_door, _ = bayes_update(_bel_uniform, _x, _doors, door_seen=True, sensor_sigma=0.45)
 
     _b_blind = _bel_uniform.copy()
     _b_bayes = _bel_uniform.copy()
@@ -169,14 +180,29 @@ def _(bayes_predict, bayes_update, make_hallway_grid, np, plt):
         _ent_blind.append(float(-np.sum(_b_blind * np.log2(_b_blind + 1e-12))))
         _ent_bayes.append(float(-np.sum(_b_bayes * np.log2(_b_bayes + 1e-12))))
 
-    print("Blind entropy over 6 steps:", [round(_e, 2) for _e in _ent_blind])
-    print("Bayes entropy over 6 steps:", [round(_e, 2) for _e in _ent_bayes])
+    print("[Ex 1] Blind entropy over 6 steps:", [round(_e, 2) for _e in _ent_blind])
+    print("[Ex 1] Bayes entropy over 6 steps:", [round(_e, 2) for _e in _ent_bayes])
+
+    # --- Exercise 2: Collapse 3 ambiguous doorway peaks into 1 true location ---
+    _bel_after_one_door, _ = bayes_update(_bel_uniform, _x, _doors, door_seen=True, sensor_sigma=0.35)
+    _bel_disambig = _bel_after_one_door.copy()
+    _tx2 = 3.5
+    for _step_i in range(4):
+        _tx2 += 1.5
+        _bel_disambig = bayes_predict(_bel_disambig, _x, step_dist=1.5, motion_sigma=0.35)
+        _saw_door = float(np.min(np.abs(_tx2 - _doors))) < 0.45
+        _bel_disambig, _ = bayes_update(_bel_disambig, _x, _doors, door_seen=_saw_door, sensor_sigma=0.35)
+    _map_est = float(_x[int(np.argmax(_bel_disambig))])
+    assert abs(_map_est - _tx2) <= 0.3
+    print(f"[Ex 2] True x after 4 steps = {_tx2:.1f} m | Highest-belief grid cell = {_map_est:.1f} m")
 
     _fig_ex, _ax_ex = plt.subplots(figsize=(7, 3.2))
-    _ax_ex.plot(_x, _bel_after_one_door, lw=2, color="#7c3aed")
-    _ax_ex.fill_between(_x, 0, _bel_after_one_door, color="#7c3aed", alpha=0.2)
-    _ax_ex.set_title("Exercise: Multimodal Belief After Seeing One Doorway")
+    _ax_ex.plot(_x, _bel_after_one_door, "--", lw=1.6, color="#7c3aed", label="Step 0: 3 equal doorway peaks")
+    _ax_ex.plot(_x, _bel_disambig, lw=2.2, color="#2563eb", label="Step 4: Collapsed to Door 2 (9.5 m)")
+    _ax_ex.fill_between(_x, 0, _bel_disambig, color="#2563eb", alpha=0.2)
+    _ax_ex.set_title("Exercise: Multimodal Ambiguity Broken by Doorway Spacing")
     _ax_ex.set_xlabel("Hallway x (m)")
+    _ax_ex.legend(fontsize=8)
     _ax_ex.grid(True, alpha=0.25)
     _fig_ex
     return

@@ -27,7 +27,12 @@ def _(mo):
     mo.md(r"""
     # Module 3.5: Trajectory Smoothing and Time Parameterization
 
-    A geometric path tells a robot **where** to go; a trajectory specifies **when** to be there so motors stay inside velocity, acceleration, and jerk limits. Compare a time-optimal **Trapezoidal** profile against a smooth **Minimum-Jerk (Quintic)** spline.
+    A geometric path tells a robot **where** to go; a trajectory specifies **when** to be there so motors stay inside velocity (`v`), acceleration (`a`), and **jerk** (`j = da/dt`, the rate of change of acceleration) limits. Compare a time-optimal **Trapezoidal** profile against a smooth **Minimum-Jerk (Quintic)** spline.
+
+    ### Python & NumPy Decoder
+    - **The quintic `smootherstep` curve `10*τ³ - 15*τ⁴ + 6*τ⁵`:** With normalized progress `τ = t / T` from `0` to `1`, this 5th-degree polynomial (known in graphics/shaders as Ken Perlin's `smootherstep`) is the unique curve that moves from `0` to `1` with **zero velocity and zero acceleration at both start and stop**!
+    - **Where does the magic constant `1.875` (`15 / 8`) come from?** Differentiating `s(τ) = 10τ³ - 15τ⁴ + 6τ⁵` gives normalized speed `s'(τ) = 30τ² - 60τ³ + 30τ⁴`. At the midpoint `τ = 0.5`, `s'(0.5) = 30(0.25) - 60(0.125) + 30(0.0625) = 15/8 = 1.875`! Because peak speed is `1.875 ×` the average speed `Δq / T`, keeping peak speed `<= v_max` requires `T >= 1.875 * Δq / v_max` (and peak `|s''(τ)| = 10/√3 ≈ 5.774` gives the acceleration duration `t_a`).
+    - **`np.gradient(a, t)`:** Numerically estimates the derivative `da / dt` (jerk) using finite differences across array `a` and timestamps `t`.
     """)
     return
 
@@ -36,6 +41,7 @@ def _(mo):
 def _(np):
     def trapezoidal_profile(delta_q, v_max, a_max, n_pts=250):
         """Compute time-optimal trapezoidal (or triangular) velocity profile."""
+        # Distance needed to ramp all the way up to v_max and back down to 0
         d_ramp = (v_max ** 2) / a_max
         is_triangular = delta_q < d_ramp
         t_acc = np.sqrt(delta_q / a_max) if is_triangular else v_max / a_max
@@ -67,12 +73,15 @@ def _(np):
 
     def minimum_jerk_profile(delta_q, v_max, a_max, n_pts=250):
         """Compute minimum-jerk quintic polynomial scaled to respect v_max and a_max."""
+        # 1.875 = 15/8 is the peak derivative of smootherstep at midpoint tau = 0.5
         t_v = 1.875 * delta_q / v_max
+        # 10 / sqrt(3) ≈ 5.7735 is the peak 2nd derivative of smootherstep (at tau = 0.5 ± 1/(2*sqrt(3)))
         t_a = np.sqrt((10.0 / np.sqrt(3.0)) * delta_q / a_max)
         T = max(t_v, t_a)
 
         t = np.linspace(0.0, T, n_pts)
-        tau = t / T
+        tau = t / T  # Normalized progress in [0.0, 1.0]
+        # Quintic smootherstep s(tau) and its exact 1st, 2nd, and 3rd time derivatives
         q = delta_q * (10.0 * tau ** 3 - 15.0 * tau ** 4 + 6.0 * tau ** 5)
         v = (delta_q / T) * (30.0 * tau ** 2 - 60.0 * tau ** 3 + 30.0 * tau ** 4)
         a = (delta_q / (T ** 2)) * (60.0 * tau - 180.0 * tau ** 2 + 120.0 * tau ** 3)
@@ -137,8 +146,14 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Triangular collapse:** Set `Δq = 0.6`, `v_max = 2.0`, `a_max = 1.5`. Verify why `Δq < v_max² / a_max` prevents the trapezoidal profile from ever reaching `v_max`.
-    2. **Compare smoothness numerically:** Compute the peak velocity, peak acceleration, and integrated squared jerk $\int j(t)^2\,dt$ of the minimum-jerk curve in the cell below.
+    1. **Triangular collapse:** Set `Δq = 0.6`, `v_max = 2.0`, `a_max = 1.5`. Verify why `Δq < v_max² / a_max` (`0.6 < 2.67 m`) prevents the trapezoidal profile from ever reaching `v_max`.
+    2. **Verify smoothness & the `15/8 = 1.875` peak-speed law:** Compare integrated squared jerk $\int j(t)^2\,dt$ between the trapezoidal and minimum-jerk moves for `(Δq=2.5, v_max=1.5, a_max=2.0)`, and verify that `v_quintic.max() / (Δq / T)` equals `1.875`!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    Approximate $\int j(t)^2\,dt$ with Riemann sum `np.sum(j**2) * (t[1] - t[0])`. Notice how the trapezoidal profile's step changes in acceleration produce huge numerical jerk spikes compared to the smooth quintic polynomial!
+    </details>
     """)
     return
 
@@ -146,12 +161,22 @@ def _(mo):
 @app.cell
 def _(minimum_jerk_profile, np, trapezoidal_profile):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked short-move triangular collapse ---
     _t1, _q1, _v1, _a1, _j1, _T1, _tri1 = trapezoidal_profile(0.6, 2.0, 1.5)
-    print(f"Short move trapezoidal: T = {_T1:.3f} s, triangular = {_tri1}, peak v = {_v1.max():.3f} m/s")
+    print(f"[Ex 1] Short move trapezoidal: T = {_T1:.3f} s, triangular = {_tri1}, peak v = {_v1.max():.3f} m/s (< 2.0 m/s)")
 
-    _t2, _q2, _v2, _a2, _j2, _T2 = minimum_jerk_profile(2.5, 1.5, 2.0)
-    _jerk_cost = float(np.sum(_j2 ** 2) * (_t2[1] - _t2[0]))
-    print(f"Minimum-jerk move: T = {_T2:.3f} s, peak |v| = {np.abs(_v2).max():.3f}, peak |a| = {np.abs(_a2).max():.3f}, ∫j²dt = {_jerk_cost:.2f}")
+    # --- Exercise 2: Jerk energy & 15/8 = 1.875 midpoint peak-speed check ---
+    _dq_ex = 2.5
+    _t_tr, _, _, _, _j_tr, _T_tr, _ = trapezoidal_profile(_dq_ex, 1.5, 2.0, n_pts=501)
+    _t_mj, _, _v_mj, _a_mj, _j_mj, _T_mj = minimum_jerk_profile(_dq_ex, 1.5, 2.0, n_pts=501)
+
+    _jerk_trap = float(np.sum(_j_tr ** 2) * (_t_tr[1] - _t_tr[0]))
+    _jerk_minj = float(np.sum(_j_mj ** 2) * (_t_mj[1] - _t_mj[0]))
+    _peak_over_avg = float(_v_mj.max() / (_dq_ex / _T_mj))
+    assert np.isclose(_peak_over_avg, 1.875, atol=1e-4)
+    assert _jerk_minj < _jerk_trap
+    print(f"[Ex 2] Trapezoidal ∫j²dt = {_jerk_trap:,.1f} vs. Minimum-Jerk ∫j²dt = {_jerk_minj:.2f}")
+    print(f"[Ex 2] Quintic peak_v / avg_v = {_peak_over_avg:.6f} (exact 15/8 = {15/8:.6f})")
     return
 
 

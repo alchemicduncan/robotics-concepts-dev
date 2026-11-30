@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { RotateCcw, Shuffle } from "lucide-react";
 
 const COLS = 14;
@@ -10,6 +10,13 @@ const GOAL = { c: 12, r: 5 };
 
 type Algorithm = "BFS" | "Dijkstra" | "A*" | "RRT";
 type PresetId = "u-trap" | "narrow-gap" | "clear";
+
+const ALGO_LABELS: Record<Algorithm, string> = {
+  BFS: "BFS (Breadth-First)",
+  Dijkstra: "Dijkstra (Cost-Aware)",
+  "A*": "A* (Goal-Guided)",
+  RRT: "RRT (Random Tree)",
+};
 
 function createGrid(preset: PresetId): boolean[][] {
   const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
@@ -324,21 +331,25 @@ export function PathfindingSandbox() {
   const [grid, setGrid] = useState<boolean[][]>(() => createGrid("u-trap"));
   const [algo, setAlgo] = useState<Algorithm>("A*");
   const [rrtSeed, setRrtSeed] = useState<number>(42);
+  const paintModeRef = useRef<boolean | null>(null);
+  const gridSvgRef = useRef<SVGSVGElement | null>(null);
 
   const selectPreset = (next: PresetId) => {
     setPreset(next);
     setGrid(createGrid(next));
   };
 
-  const toggleCell = (c: number, r: number) => {
+  const setCellWall = (c: number, r: number, makeWall: boolean) => {
+    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
     if ((c === START.c && r === START.r) || (c === GOAL.c && r === GOAL.r)) {
       return;
     }
-    setGrid((prev) =>
-      prev.map((row, ri) =>
-        ri === r ? row.map((val, ci) => (ci === c ? !val : val)) : row
-      )
-    );
+    setGrid((prev) => {
+      if (prev[r][c] === makeWall) return prev;
+      return prev.map((row, ri) =>
+        ri === r ? row.map((val, ci) => (ci === c ? makeWall : val)) : row
+      );
+    });
   };
 
   const result = useMemo<SearchResult>(() => {
@@ -351,6 +362,16 @@ export function PathfindingSandbox() {
   const cellPx = 32;
   const svgW = COLS * cellPx;
   const svgH = ROWS * cellPx;
+
+  const paintFromPointer = (clientX: number, clientY: number) => {
+    if (paintModeRef.current === null) return;
+    const svg = gridSvgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const c = Math.floor(((clientX - rect.left) / rect.width) * COLS);
+    const r = Math.floor(((clientY - rect.top) / rect.height) * ROWS);
+    setCellWall(c, r, paintModeRef.current);
+  };
 
   const exploredMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -369,7 +390,11 @@ export function PathfindingSandbox() {
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
         {/* Algorithms */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          role="group"
+          aria-label="Pathfinding algorithm"
+          className="flex flex-wrap items-center gap-1.5"
+        >
           {(["BFS", "Dijkstra", "A*", "RRT"] as Algorithm[]).map((item) => (
             <button
               key={item}
@@ -382,33 +407,40 @@ export function PathfindingSandbox() {
                   : "border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               }`}
             >
-              {item}
+              {ALGO_LABELS[item]}
             </button>
           ))}
         </div>
 
         {/* Presets & Reset */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              { id: "u-trap", label: "U-Trap" },
-              { id: "narrow-gap", label: "Narrow Gap" },
-              { id: "clear", label: "Clear" },
-            ] as Array<{ id: PresetId; label: string }>
-          ).map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => selectPreset(p.id)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                preset === p.id
-                  ? "border border-[var(--brand-accent)] bg-[var(--surface-card)] text-[var(--brand-accent)]"
-                  : "border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
+          <div
+            role="group"
+            aria-label="Obstacle map presets"
+            className="inline-flex flex-wrap items-center gap-1.5"
+          >
+            {(
+              [
+                { id: "u-trap", label: "U-Trap" },
+                { id: "narrow-gap", label: "Narrow Gap" },
+                { id: "clear", label: "Clear" },
+              ] as Array<{ id: PresetId; label: string }>
+            ).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => selectPreset(p.id)}
+                aria-pressed={preset === p.id}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  preset === p.id
+                    ? "border border-[var(--brand-accent)] bg-[var(--surface-card)] text-[var(--brand-accent)]"
+                    : "border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
 
           {algo === "RRT" && (
             <button
@@ -417,7 +449,7 @@ export function PathfindingSandbox() {
               className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             >
               <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-              Resample
+              Resample Tree
             </button>
           )}
 
@@ -435,7 +467,7 @@ export function PathfindingSandbox() {
       {/* Metrics Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2 text-xs">
         <span className="text-[var(--ink-secondary)]">
-          Click any empty or wall square to edit obstacles.
+          Click or drag across grid squares to paint/erase walls.
         </span>
         <div className="flex flex-wrap items-center gap-4 font-mono">
           <span className="text-[var(--ink-primary)]">
@@ -463,12 +495,27 @@ export function PathfindingSandbox() {
       </div>
 
       {/* Interactive 14x10 Grid SVG */}
-      <div className="bg-engineering-grid p-4">
+      <div className="bg-engineering-grid p-4 space-y-2.5">
         <svg
+          ref={gridSvgRef}
           viewBox={`0 0 ${svgW} ${svgH}`}
-          className="mx-auto w-full max-w-[600px] select-none rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)]"
+          className="mx-auto w-full max-w-[600px] select-none touch-none rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)]"
           role="img"
-          aria-label={`14 by 10 pathfinding grid running ${algo}`}
+          aria-label={`14 by 10 pathfinding grid running ${ALGO_LABELS[algo]}`}
+          onPointerMove={(e) => {
+            if (paintModeRef.current !== null) {
+              paintFromPointer(e.clientX, e.clientY);
+            }
+          }}
+          onPointerUp={() => {
+            paintModeRef.current = null;
+          }}
+          onPointerCancel={() => {
+            paintModeRef.current = null;
+          }}
+          onPointerLeave={() => {
+            paintModeRef.current = null;
+          }}
         >
           {/* Grid cells */}
           {grid.map((row, r) =>
@@ -501,7 +548,18 @@ export function PathfindingSandbox() {
                   className={
                     isStart || isGoal ? "cursor-default" : "cursor-pointer"
                   }
-                  onClick={() => toggleCell(c, r)}
+                  onPointerDown={(e) => {
+                    if (isStart || isGoal) return;
+                    e.preventDefault();
+                    const nextWall = !isWall;
+                    paintModeRef.current = nextWall;
+                    setCellWall(c, r, nextWall);
+                  }}
+                  onPointerEnter={() => {
+                    if (paintModeRef.current !== null) {
+                      setCellWall(c, r, paintModeRef.current);
+                    }
+                  }}
                 />
               );
             })
@@ -592,6 +650,14 @@ export function PathfindingSandbox() {
             </text>
           </g>
         </svg>
+
+        <p className="mx-auto max-w-[600px] rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)]/95 px-3 py-1.5 text-center text-[11px] text-[var(--ink-secondary)]">
+          <strong className="font-mono text-[var(--brand-accent)]">S</strong> = Start ·{" "}
+          <strong className="font-mono" style={{ color: "var(--axis-x)" }}>
+            G
+          </strong>{" "}
+          = Goal · <strong>Note:</strong> Dijkstra/A* include a gentle wall-clearance buffer cost so paths don&apos;t scrape walls.
+        </p>
       </div>
     </div>
   );

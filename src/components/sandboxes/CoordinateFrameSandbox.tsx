@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 
 type PovMode = "world" | "robot";
@@ -8,6 +8,7 @@ type PovMode = "world" | "robot";
 const DEG = Math.PI / 180;
 
 export function CoordinateFrameSandbox() {
+  const uid = useId();
   const [robotX, setRobotX] = useState(0.8);
   const [robotY, setRobotY] = useState(0.5);
   const [heading, setHeading] = useState(35);
@@ -185,11 +186,11 @@ export function CoordinateFrameSandbox() {
                 {/* Local X (red) and Local Y (green) */}
                 <line x1={0} y1={0} x2={48} y2={0} stroke="var(--axis-x)" strokeWidth={2.4} />
                 <line x1={0} y1={0} x2={0} y2={-48} stroke="var(--axis-y)" strokeWidth={2.4} />
-                <text x={50} y={4} fontSize={10} fill="var(--axis-x)" className="font-mono font-bold">
-                  xᵣ
+                <text x={52} y={4} fontSize={9.5} fill="var(--axis-x)" className="font-mono font-bold">
+                  xᵣ (forward)
                 </text>
-                <text x={4} y={-48} fontSize={10} fill="var(--axis-y)" className="font-mono font-bold">
-                  yᵣ
+                <text x={-18} y={-53} fontSize={9.5} fill="var(--axis-y)" className="font-mono font-bold">
+                  yᵣ (left)
                 </text>
               </g>
 
@@ -213,64 +214,136 @@ export function CoordinateFrameSandbox() {
           <div className="space-y-3">
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="cf-rx" className="text-[var(--ink-secondary)]">Robot X position</label>
+                <label htmlFor={`${uid}-cf-rx`} className="text-[var(--ink-secondary)]">
+                  Robot X Position (<span className="font-mono">x</span>)
+                </label>
                 <span className="font-mono">{robotX.toFixed(2)} m</span>
               </div>
-              <input id="cf-rx" type="range" min={-1.5} max={1.8} step={0.05} value={robotX} onChange={(e) => setRobotX(Number(e.target.value))} className="w-full cursor-pointer" />
+              <input
+                id={`${uid}-cf-rx`}
+                type="range"
+                min={-1.5}
+                max={1.8}
+                step={0.05}
+                value={robotX}
+                onChange={(e) => setRobotX(Number(e.target.value))}
+                className="w-full cursor-pointer"
+              />
             </div>
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="cf-ry" className="text-[var(--ink-secondary)]">Robot Y position</label>
+                <label htmlFor={`${uid}-cf-ry`} className="text-[var(--ink-secondary)]">
+                  Robot Y Position (<span className="font-mono">y</span>)
+                </label>
                 <span className="font-mono">{robotY.toFixed(2)} m</span>
               </div>
-              <input id="cf-ry" type="range" min={-1.2} max={1.5} step={0.05} value={robotY} onChange={(e) => setRobotY(Number(e.target.value))} className="w-full cursor-pointer" />
+              <input
+                id={`${uid}-cf-ry`}
+                type="range"
+                min={-1.2}
+                max={1.5}
+                step={0.05}
+                value={robotY}
+                onChange={(e) => setRobotY(Number(e.target.value))}
+                className="w-full cursor-pointer"
+              />
             </div>
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="cf-heading" className="font-medium text-[var(--ink-primary)]">Robot heading (θ)</label>
+                <label htmlFor={`${uid}-cf-heading`} className="font-medium text-[var(--ink-primary)]">
+                  Robot Heading Angle (<span className="font-mono">θ</span>)
+                </label>
                 <span className="font-mono">{heading}°</span>
               </div>
-              <input id="cf-heading" type="range" min={-180} max={180} step={1} value={heading} onChange={(e) => setHeading(Number(e.target.value))} className="w-full cursor-pointer" />
+              <input
+                id={`${uid}-cf-heading`}
+                type="range"
+                min={-180}
+                max={180}
+                step={1}
+                value={heading}
+                onChange={(e) => setHeading(Number(e.target.value))}
+                className="w-full cursor-pointer"
+              />
             </div>
           </div>
 
           {/* Visual 2x2 Rotation Matrix Recipe */}
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 space-y-2.5">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-              2×2 Rotation Matrix = Where the Axes Point
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[11px] font-semibold text-[var(--ink-primary)]">
+                2×2 Rotation Matrix R(θ)
+              </p>
+              <span className="text-[10.5px] text-[var(--ink-muted)]">
+                Columns = where axes point
+              </span>
+            </div>
             <div className="grid grid-cols-2 gap-2 font-mono text-xs">
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2">
-                <div className="text-[10px] font-semibold" style={{ color: "var(--axis-x)" }}>
-                  Col 1: Robot xᵣ axis
+                <div className="font-sans text-[10.5px] font-semibold" style={{ color: "var(--axis-x)" }}>
+                  Col 1 (Forward Xᵣ)
                 </div>
-                <div className="mt-1 text-[var(--ink-primary)]">
-                  [ {math.c.toFixed(2)}, {math.s.toFixed(2)} ]ᵀ
+                <div className="mt-1 space-y-0.5 text-[var(--ink-primary)]">
+                  <div className="flex justify-between">
+                    <span className="text-[10px] text-[var(--ink-muted)]">world x:</span>
+                    <span>{math.c >= 0 ? `+${math.c.toFixed(2)}` : math.c.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[10px] text-[var(--ink-muted)]">world y:</span>
+                    <span>{math.s >= 0 ? `+${math.s.toFixed(2)}` : math.s.toFixed(2)}</span>
+                  </div>
                 </div>
               </div>
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2">
-                <div className="text-[10px] font-semibold" style={{ color: "var(--axis-y)" }}>
-                  Col 2: Robot yᵣ axis
+                <div className="font-sans text-[10.5px] font-semibold" style={{ color: "var(--axis-y)" }}>
+                  Col 2 (Left Yᵣ)
                 </div>
-                <div className="mt-1 text-[var(--ink-primary)]">
-                  [ {(-math.s).toFixed(2)}, {math.c.toFixed(2)} ]ᵀ
+                <div className="mt-1 space-y-0.5 text-[var(--ink-primary)]">
+                  <div className="flex justify-between">
+                    <span className="text-[10px] text-[var(--ink-muted)]">world x:</span>
+                    <span>{-math.s >= 0 ? `+${(-math.s).toFixed(2)}` : (-math.s).toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[10px] text-[var(--ink-muted)]">world y:</span>
+                    <span>{math.c >= 0 ? `+${math.c.toFixed(2)}` : math.c.toFixed(2)}</span>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-xs">
-              <div className="rounded bg-[var(--surface-card)] px-2.5 py-1.5">
-                <div className="text-[10px] text-[var(--ink-muted)]">P in World</div>
-                <div className="font-semibold text-[var(--ink-primary)]">
-                  ({coneWorld.x.toFixed(2)}, {coneWorld.y.toFixed(2)}) m
+            <div className="space-y-2 pt-1 text-xs">
+              <div className="grid grid-cols-2 gap-2 font-mono">
+                <div className="rounded bg-[var(--surface-card)] px-2.5 py-1.5">
+                  <div className="font-sans text-[10px] text-[var(--ink-muted)]">Target in World</div>
+                  <div className="font-semibold text-[var(--ink-primary)]">
+                    ({coneWorld.x.toFixed(2)}, {coneWorld.y.toFixed(2)}) m
+                  </div>
+                </div>
+                <div className="rounded bg-[var(--surface-card)] px-2.5 py-1.5">
+                  <div className="font-sans text-[10px] text-[var(--ink-muted)]">Target in Robot Frame</div>
+                  <div className="font-semibold text-[var(--brand-accent)]">
+                    ({math.localX.toFixed(2)}, {math.localY.toFixed(2)}) m
+                  </div>
                 </div>
               </div>
-              <div className="rounded bg-[var(--surface-card)] px-2.5 py-1.5">
-                <div className="text-[10px] text-[var(--ink-muted)]">P in Robot Frame</div>
-                <div className="font-semibold text-[var(--brand-accent)]">
-                  ({math.localX.toFixed(2)}, {math.localY.toFixed(2)}) m
-                </div>
-              </div>
+              <p className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1.5 text-[11.5px] text-[var(--ink-secondary)]">
+                →{" "}
+                <strong className="text-[var(--ink-primary)]">
+                  {Math.abs(math.localX) < 0.005
+                    ? "0.00 m ahead/behind"
+                    : math.localX >= 0
+                    ? `${math.localX.toFixed(2)} m ahead of robot`
+                    : `${Math.abs(math.localX).toFixed(2)} m behind robot`}
+                </strong>
+                ,{" "}
+                <strong className="text-[var(--ink-primary)]">
+                  {Math.abs(math.localY) < 0.005
+                    ? "dead-center (0.00 m sideways)"
+                    : math.localY >= 0
+                    ? `${math.localY.toFixed(2)} m to its left`
+                    : `${Math.abs(math.localY).toFixed(2)} m to its right`}
+                </strong>
+              </p>
             </div>
           </div>
         </div>

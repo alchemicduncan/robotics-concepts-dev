@@ -30,10 +30,16 @@ def _(mo):
     Here we tie all of Course 1 together in one tabletop loop:
 
     1. **Detect** the block in the `camera` frame.
-    2. **Transform** through the TF tree into the robot's `base` frame.
-    3. **Solve IK** for the grasp joint angles.
-    4. **Verify with FK** that the gripper lands within `< 1 mm` of the target.
+    2. **Transform** through the **TF** (*Transform*) tree into the robot's `base` frame.
+    3. **Solve IK** (*Inverse Kinematics*) for the grasp joint angles.
+    4. **Verify with FK** (*Forward Kinematics*) that the gripper lands within `< 1 mm` of the target.
     5. **Compare learned policy frames** when the workbench shifts!
+
+    ### Python & NumPy Decoder
+    - **Homogeneous points `[x, y, 1.0]` & list spread `[*vec, 1.0]`:** Appending `1.0` to a 2D point lets a 3×3 **SE(2)** matrix `T` rotate *and* translate the point in one `@` multiply (`T[:2, :2]` rotates, `T[:2, 2]` translates). In Python, `[*_elbow_b, 1.0]` unpacks a 2-element array just like `[...elbowB, 1.0]` in TypeScript!
+    - **Chaining `inv_se2(T_world_base) @ T_world_cam`:** Converts coordinates measured in `camera` (`p_cam`) into `world` (`T_world_cam @ p_cam`), and then into the robot's `base` frame (`inv_se2(T_world_base) @ ...`).
+    - **`np.arctan2(y, x)`:** Always takes `y` first and `x` second!
+    - **Marimo `_variable` cell scope:** Variables starting with `_` (such as `_T_world_cam` inside the plotting cell) exist *only* inside that cell — so our exercise sandbox below builds its own transforms cleanly using `se2` and `inv_se2`.
     """)
     return
 
@@ -41,10 +47,12 @@ def _(mo):
 @app.cell
 def _(np):
     def se2(x, y, theta_rad):
+        """Construct a 3x3 SE(2) homogeneous transform matrix."""
         c, s = np.cos(theta_rad), np.sin(theta_rad)
         return np.array([[c, -s, x], [s, c, y], [0.0, 0.0, 1.0]], dtype=float)
 
     def inv_se2(T):
+        """Exact rigid-body inverse of a 3x3 SE(2) transform."""
         R = T[:2, :2]
         t = T[:2, 2]
         out = np.eye(3, dtype=float)
@@ -52,7 +60,12 @@ def _(np):
         out[:2, 2] = -(R.T @ t)
         return out
 
+    # Friendly aliases matching Module 1.3 naming
+    make_se2 = se2
+    invert_se2 = inv_se2
+
     def solve_grasp_ik(bx, by, l1=0.95, l2=0.85):
+        """Closed-form elbow-up 2-link IK for a target (bx, by) in the robot base frame."""
         r = np.clip(np.hypot(bx, by), abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
         cos2 = np.clip((r**2 - l1**2 - l2**2) / (2 * l1 * l2), -1.0, 1.0)
         t2 = -np.arccos(cos2)
@@ -60,11 +73,12 @@ def _(np):
         return t1, t2
 
     def fk_grasp(t1, t2, l1=0.95, l2=0.85):
+        """2-link forward kinematics returning (elbow_xy, tip_xy) in the robot base frame."""
         elbow = np.array([l1 * np.cos(t1), l1 * np.sin(t1)])
         tip = elbow + np.array([l2 * np.cos(t1 + t2), l2 * np.sin(t1 + t2)])
         return elbow, tip
 
-    return fk_grasp, inv_se2, se2, solve_grasp_ik
+    return fk_grasp, inv_se2, invert_se2, make_se2, se2, solve_grasp_ik
 
 
 @app.cell
@@ -126,21 +140,50 @@ def _(mo):
     ## Try this on your own
 
     1. **Add a pre-grasp lift waypoint:** Compute IK for `(block_x, block_y + 0.25)` first so the arm approaches the block from above instead of sweeping sideways across the table.
-    2. **Simulate a calibration bug:** Add a `2 cm` (`0.02 m`) error to `T_world_cam` during TF lookup and observe how far the gripper misses the block.
+    2. **Simulate a camera calibration bug:** Suppose the real overhead camera sits at `make_se2(0.25, 1.05, -np.pi / 2)`, but your robot's calibration file has a `+2 cm` (`0.02 m`) X offset (`_T_world_cam_perturbed`). Tweak `_calib_err_m` or add a `2°` mount tilt in the self-contained sandbox below to see how far the gripper misses the block!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    1. Measure the block in the *true* camera frame: `_p_cam_meas = invert_se2(_T_world_cam_true) @ _p_world_block`.
+    2. Map that measurement into the robot base using the *perturbed* camera transform: `_p_base_est = invert_se2(_T_world_base) @ _T_world_cam_perturbed @ _p_cam_meas`.
+    3. Solve IK + FK on `_p_base_est`, transform the resulting tip back to world via `_T_world_base @ [*_tip_b, 1.0]`, and compare against `_p_world_block[:2]`!
+    </details>
     """)
     return
 
 
 @app.cell
-def _(fk_grasp, np, solve_grasp_ik):
+def _(fk_grasp, invert_se2, make_se2, np, solve_grasp_ik):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked pre-grasp + grasp waypoint sequence ---
     _pre_grasp_base = (0.93, 0.45)
     _grasp_base = (0.93, 0.20)
     _t_pre = solve_grasp_ik(*_pre_grasp_base)
     _t_grasp = solve_grasp_ik(*_grasp_base)
-    print("Pre-grasp joints (deg):", np.round(np.rad2deg(_t_pre), 1))
-    print("Grasp joints (deg):    ", np.round(np.rad2deg(_t_grasp), 1))
-    print("FK check at grasp:     ", np.round(fk_grasp(*_t_grasp)[1], 4))
+    print("[Ex 1] Pre-grasp joints (deg):", np.round(np.rad2deg(_t_pre), 1))
+    print("[Ex 1] Grasp joints (deg):    ", np.round(np.rad2deg(_t_grasp), 1))
+    print("[Ex 1] FK check at grasp:     ", np.round(fk_grasp(*_t_grasp)[1], 4))
+
+    # --- Exercise 2: Self-contained camera calibration bug simulation ---
+    _calib_err_m = 0.02       # 2 cm X mount offset — try 0.05 or adding tilt below!
+    _calib_tilt_deg = 0.0     # Try 2.0 degrees of uncalibrated camera tilt!
+    _T_world_base = make_se2(-0.75, -0.35, 0.0)
+    _T_world_cam_true = make_se2(0.25, 1.05, -np.pi / 2)
+    _T_world_cam_perturbed = make_se2(
+        0.25 + _calib_err_m, 1.05, -np.pi / 2 + np.deg2rad(_calib_tilt_deg)
+    )
+    _p_world_block = np.array([0.18, -0.15, 1.0])
+
+    # Camera sees the real block, but TF lookup uses the miscalibrated camera pose
+    _p_cam_meas = invert_se2(_T_world_cam_true) @ _p_world_block
+    _p_base_est = (invert_se2(_T_world_base) @ _T_world_cam_perturbed) @ _p_cam_meas
+    _t1_bug, _t2_bug = solve_grasp_ik(_p_base_est[0], _p_base_est[1])
+    _, _tip_base_bug = fk_grasp(_t1_bug, _t2_bug)
+    _tip_world_bug = (_T_world_base @ np.array([*_tip_base_bug, 1.0]))[:2]
+    _miss_mm = float(np.hypot(_tip_world_bug[0] - _p_world_block[0], _tip_world_bug[1] - _p_world_block[1]) * 1000.0)
+    print(f"[Ex 2] With +{_calib_err_m*100:.1f} cm shift & {_calib_tilt_deg:.1f}° tilt -> Gripper misses block by {_miss_mm:.1f} mm!")
+    assert _miss_mm > 19.0
     return
 
 

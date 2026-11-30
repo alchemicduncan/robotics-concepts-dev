@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
 
 type ProfileKind = "trapezoidal" | "quintic";
@@ -138,6 +138,7 @@ function computeProfile(
 }
 
 export function VelocityProfileSandbox() {
+  const uid = useId();
   const [deltaQ, setDeltaQ] = useState<number>(2.5);
   const [vMax, setVMax] = useState<number>(1.5);
   const [aMax, setAMax] = useState<number>(2.0);
@@ -207,7 +208,7 @@ export function VelocityProfileSandbox() {
     },
     {
       key: "vel",
-      label: "Velocity v(t)",
+      label: "Speed v(t)",
       unit: "m/s",
       color: "var(--axis-y)",
       minVal: -0.1 * vMax,
@@ -217,7 +218,7 @@ export function VelocityProfileSandbox() {
     },
     {
       key: "acc",
-      label: "Accel a(t)",
+      label: "Acceleration a(t)",
       unit: "m/s²",
       color: "#d97706",
       minVal: -aMax * 1.2,
@@ -227,7 +228,7 @@ export function VelocityProfileSandbox() {
     },
     {
       key: "jerk",
-      label: "Jerk j(t)",
+      label: "Jerk / Whiplash j(t)",
       unit: "m/s³",
       color: "var(--axis-x)",
       minVal: -jBound,
@@ -245,7 +246,11 @@ export function VelocityProfileSandbox() {
     <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-xs">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          role="group"
+          aria-label="Trajectory velocity profile"
+          className="flex flex-wrap items-center gap-1.5"
+        >
           <button
             type="button"
             onClick={() => setKind("trapezoidal")}
@@ -268,7 +273,7 @@ export function VelocityProfileSandbox() {
                 : "border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
-            Minimum-Jerk (Quintic)
+            Smooth S-Curve (Minimum-Jerk / Quintic)
           </button>
         </div>
 
@@ -293,12 +298,12 @@ export function VelocityProfileSandbox() {
           </span>
           {kind === "trapezoidal" && profile.isTriangular && (
             <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
-              Triangular (v_max not reached)
+              Short trip: triangular speed (v_max not reached)
             </span>
           )}
           {kind === "quintic" && (
             <span className="rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-secondary)]">
-              Bound: {profile.limitingBound}
+              Limited by: {profile.limitingBound}
             </span>
           )}
         </div>
@@ -307,22 +312,46 @@ export function VelocityProfileSandbox() {
           <span
             style={{ color: vBoundOk ? "var(--axis-y)" : "var(--axis-x)" }}
           >
-            |v|max: {profile.peakV.toFixed(2)}/{vMax.toFixed(2)}
+            Peak speed: {profile.peakV.toFixed(2)}/{vMax.toFixed(2)} m/s
           </span>
           <span
             style={{ color: aBoundOk ? "var(--axis-y)" : "var(--axis-x)" }}
           >
-            |a|max: {profile.peakA.toFixed(2)}/{aMax.toFixed(2)}
+            Peak accel: {profile.peakA.toFixed(2)}/{aMax.toFixed(2)} m/s²
           </span>
           <span
             style={{
               color: profile.peakJ === null ? "var(--axis-x)" : "var(--ink-secondary)",
             }}
           >
-            |j|max:{" "}
-            {profile.peakJ === null ? "∞ impulses" : `${profile.peakJ.toFixed(1)} m/s³`}
+            Peak jerk:{" "}
+            {profile.peakJ === null ? "∞ whiplash spikes" : `${profile.peakJ.toFixed(1)} m/s³`}
           </span>
         </div>
+      </div>
+
+      {/* Inline Whiplash / S-Curve Callout */}
+      <div
+        className={`border-b border-[var(--border-subtle)] px-4 py-2 text-xs ${
+          kind === "trapezoidal"
+            ? "bg-red-500/10 text-[var(--ink-primary)]"
+            : "bg-emerald-500/10 text-[var(--ink-primary)]"
+        }`}
+      >
+        {kind === "trapezoidal" ? (
+          <>
+            <strong>Why the red ∞ whiplash spikes?</strong> Trapezoidal profiles jump{" "}
+            <em>instantaneously</em> from <span className="font-mono">0</span> to{" "}
+            <span className="font-mono">max acceleration</span> — rattling gearboxes and sloshing open drinks. Switch to{" "}
+            <strong>Smooth S-Curve</strong> to ramp acceleration gently!
+          </>
+        ) : (
+          <>
+            <strong>Smooth 5th-degree S-curve (smootherstep):</strong> Acceleration ramps smoothly from{" "}
+            <span className="font-mono">0</span> instead of snapping on, eliminating{" "}
+            <span className="font-mono">∞ whiplash spikes</span> so motors, gears, and payloads glide cleanly.
+          </>
+        )}
       </div>
 
       {/* Synchronized 4-Curve SVG Stack */}
@@ -463,15 +492,15 @@ export function VelocityProfileSandbox() {
       <div className="grid gap-3 border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50 p-4 sm:grid-cols-3">
         <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
           <div className="mb-1 flex justify-between text-[11px]">
-            <label htmlFor="vel-dq" className="text-[var(--ink-secondary)]">
-              Travel Distance Δq
+            <label htmlFor={`${uid}-vel-dq`} className="text-[var(--ink-secondary)]">
+              Travel Distance (<span className="font-mono">Δq</span>)
             </label>
             <span className="font-mono font-semibold text-[var(--ink-primary)]">
               {deltaQ.toFixed(1)} m
             </span>
           </div>
           <input
-            id="vel-dq"
+            id={`${uid}-vel-dq`}
             type="range"
             min={0.4}
             max={6.0}
@@ -484,15 +513,15 @@ export function VelocityProfileSandbox() {
 
         <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
           <div className="mb-1 flex justify-between text-[11px]">
-            <label htmlFor="vel-vmax" className="text-[var(--ink-secondary)]">
-              Max Velocity v_max
+            <label htmlFor={`${uid}-vel-vmax`} className="text-[var(--ink-secondary)]">
+              Max Speed (<span className="font-mono">v_max</span>)
             </label>
             <span className="font-mono font-semibold text-[var(--ink-primary)]">
               {vMax.toFixed(1)} m/s
             </span>
           </div>
           <input
-            id="vel-vmax"
+            id={`${uid}-vel-vmax`}
             type="range"
             min={0.5}
             max={4.0}
@@ -505,15 +534,15 @@ export function VelocityProfileSandbox() {
 
         <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
           <div className="mb-1 flex justify-between text-[11px]">
-            <label htmlFor="vel-amax" className="text-[var(--ink-secondary)]">
-              Max Accel a_max
+            <label htmlFor={`${uid}-vel-amax`} className="text-[var(--ink-secondary)]">
+              Max Acceleration (<span className="font-mono">a_max</span>)
             </label>
             <span className="font-mono font-semibold text-[var(--ink-primary)]">
               {aMax.toFixed(1)} m/s²
             </span>
           </div>
           <input
-            id="vel-amax"
+            id={`${uid}-vel-amax`}
             type="range"
             min={0.5}
             max={6.0}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { AlertTriangle, RotateCcw, StepForward } from "lucide-react";
 
 type SolverMode = "geometric" | "ccd";
@@ -100,10 +100,11 @@ function runCCDIterations(tx: number, ty: number, iterations: number) {
 }
 
 export function InverseKinematicsSandbox() {
+  const uid = useId();
   const [mode, setMode] = useState<SolverMode>("geometric");
   const [branch, setBranch] = useState<ElbowBranch>("down");
   const [target, setTarget] = useState({ x: 1.25, y: 0.75 });
-  const [ccdIter, setCcdIter] = useState(4);
+  const [ccdIter, setCcdIter] = useState(1);
   const [dragging, setDragging] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
@@ -149,7 +150,7 @@ export function InverseKinematicsSandbox() {
   const reset = () => {
     setTarget({ x: 1.25, y: 0.75 });
     setBranch("down");
-    setCcdIter(4);
+    setCcdIter(1);
   };
 
   const elbowSvg = toSvg(active.elbow);
@@ -164,7 +165,7 @@ export function InverseKinematicsSandbox() {
         <div
           role="group"
           aria-label="Inverse kinematics solver mode"
-          className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
+          className="inline-flex flex-wrap rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
         >
           <button
             type="button"
@@ -176,11 +177,14 @@ export function InverseKinematicsSandbox() {
                 : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
-            Geometric (Closed-Form)
+            Exact Trig Formula (Closed-Form)
           </button>
           <button
             type="button"
-            onClick={() => setMode("ccd")}
+            onClick={() => {
+              setMode("ccd");
+              setCcdIter(1);
+            }}
             aria-pressed={mode === "ccd"}
             className={`rounded-md px-3 py-1 font-medium transition-colors ${
               mode === "ccd"
@@ -188,7 +192,7 @@ export function InverseKinematicsSandbox() {
                 : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
-            Iterative (CCD)
+            Step-by-Step Loop (Iterative CCD)
           </button>
         </div>
 
@@ -207,19 +211,19 @@ export function InverseKinematicsSandbox() {
         <div className="bg-engineering-grid p-3 lg:col-span-7 flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 text-xs">
             <span className="font-mono text-[var(--ink-muted)]">
-              Drag target crosshair or use sliders
+              Drag orange crosshair or use Target sliders
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {isUnreachable && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-red-700 dark:text-red-300">
                   <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                  Unreachable
+                  Unreachable — Outside arm reach
                 </span>
               )}
               {!isUnreachable && isSingularity && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                   <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                  Near Singularity
+                  Near Singularity — Arm stretched nearly straight
                 </span>
               )}
             </div>
@@ -230,7 +234,7 @@ export function InverseKinematicsSandbox() {
             viewBox="0 0 420 340"
             className="h-[295px] w-full select-none touch-none cursor-crosshair"
             role="img"
-            aria-label="2-link inverse kinematics playground with draggable target"
+            aria-label="2-link inverse kinematics playground with draggable target crosshair"
             onPointerDown={(e) => {
               setDragging(true);
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -330,24 +334,46 @@ export function InverseKinematicsSandbox() {
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
               <div className="mb-1 flex justify-between">
-                <label htmlFor="ik-tx" className="text-[var(--ink-secondary)]">Target X</label>
+                <label htmlFor={`${uid}-ik-tx`} className="text-[var(--ink-secondary)]">
+                  Target X (<span className="font-mono">x</span>)
+                </label>
                 <span className="font-mono">{target.x.toFixed(2)} m</span>
               </div>
-              <input id="ik-tx" type="range" min={-2.1} max={2.1} step={0.05} value={target.x} onChange={(e) => setTarget((t) => ({ ...t, x: Number(e.target.value) }))} className="w-full cursor-pointer" />
+              <input
+                id={`${uid}-ik-tx`}
+                type="range"
+                min={-2.1}
+                max={2.1}
+                step={0.05}
+                value={target.x}
+                onChange={(e) => setTarget((t) => ({ ...t, x: Number(e.target.value) }))}
+                className="w-full cursor-pointer"
+              />
             </div>
             <div>
               <div className="mb-1 flex justify-between">
-                <label htmlFor="ik-ty" className="text-[var(--ink-secondary)]">Target Y</label>
+                <label htmlFor={`${uid}-ik-ty`} className="text-[var(--ink-secondary)]">
+                  Target Y (<span className="font-mono">y</span>)
+                </label>
                 <span className="font-mono">{target.y.toFixed(2)} m</span>
               </div>
-              <input id="ik-ty" type="range" min={-1.5} max={1.85} step={0.05} value={target.y} onChange={(e) => setTarget((t) => ({ ...t, y: Number(e.target.value) }))} className="w-full cursor-pointer" />
+              <input
+                id={`${uid}-ik-ty`}
+                type="range"
+                min={-1.5}
+                max={1.85}
+                step={0.05}
+                value={target.y}
+                onChange={(e) => setTarget((t) => ({ ...t, y: Number(e.target.value) }))}
+                className="w-full cursor-pointer"
+              />
             </div>
           </div>
 
           {mode === "geometric" ? (
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/60 p-3 space-y-2.5">
               <p className="text-xs font-semibold text-[var(--ink-primary)]">
-                Ambiguous Solution Branch
+                2 Ways to Reach Target (Elbow-Down vs. Elbow-Up)
               </p>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 {(
@@ -372,26 +398,36 @@ export function InverseKinematicsSandbox() {
                 ))}
               </div>
               <p className="text-[11px] leading-relaxed text-[var(--ink-secondary)]">
-                Dashed links show the alternate valid configuration that reaches the exact same hand point.
+                Dashed links show the second valid elbow pose that reaches the exact same hand point.
               </p>
             </div>
           ) : (
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/60 p-3 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="ik-ccd-iter" className="text-xs font-semibold text-[var(--ink-primary)]">
-                  CCD Iterations: <span className="font-mono">{ccdIter}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor={`${uid}-ik-ccd-iter`} className="text-xs font-semibold text-[var(--ink-primary)]">
+                  Loop Steps (<span className="font-mono">CCD</span>):{" "}
+                  <span className="font-mono text-[var(--brand-accent)]">{ccdIter}</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setCcdIter((n) => Math.min(20, n + 1))}
-                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
-                >
-                  <StepForward className="h-3.5 w-3.5" aria-hidden="true" />
-                  +1 Step
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCcdIter(0)}
+                    className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                  >
+                    Reset to Step 0
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCcdIter((n) => Math.min(20, n + 1))}
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                  >
+                    <StepForward className="h-3.5 w-3.5" aria-hidden="true" />
+                    +1 Step
+                  </button>
+                </div>
               </div>
               <input
-                id="ik-ccd-iter"
+                id={`${uid}-ik-ccd-iter`}
                 type="range"
                 min={0}
                 max={20}
@@ -401,17 +437,24 @@ export function InverseKinematicsSandbox() {
               />
               {/* Convergence bars */}
               <div>
-                <div className="mb-1 text-[10px] font-mono uppercase tracking-wider text-[var(--ink-muted)]">
-                  Tip Error Per Iteration (m)
+                <div className="mb-1 flex items-center justify-between text-[10px] font-mono text-[var(--ink-muted)]">
+                  <span>TIP ERROR PER STEP (M)</span>
+                  <span>
+                    Step 0: {ccdResult.history[0]?.toFixed(2)}m → Step {ccdIter}:{" "}
+                    {active.error.toFixed(3)}m
+                  </span>
                 </div>
-                <div className="flex h-12 items-end gap-1 rounded bg-[var(--surface-card)] p-1.5 border border-[var(--border-subtle)]">
+                <div
+                  role="img"
+                  aria-label={`CCD convergence chart from step 0 error ${ccdResult.history[0]?.toFixed(2)} meters down to ${active.error.toFixed(3)} meters at step ${ccdIter}`}
+                  className="flex h-12 items-end gap-1 rounded bg-[var(--surface-card)] p-1.5 border border-[var(--border-subtle)]"
+                >
                   {ccdResult.history.map((err, i) => {
                     const maxErr = Math.max(...ccdResult.history, 0.01);
                     const pct = Math.max(8, Math.round((err / maxErr) * 100));
                     return (
                       <div
                         key={i}
-                        title={`Iter ${i}: ${err.toFixed(3)} m`}
                         className="flex-1 rounded-t bg-[var(--brand-accent)]/80"
                         style={{ height: `${pct}%` }}
                       />
@@ -426,19 +469,19 @@ export function InverseKinematicsSandbox() {
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 font-mono text-xs space-y-2">
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="rounded bg-[var(--surface-card)] p-1.5">
-                <div className="text-[10px] text-[var(--ink-muted)]">θ₁</div>
+                <div className="font-sans text-[10px] text-[var(--ink-muted)]">Shoulder (θ₁)</div>
                 <div className="font-semibold text-[var(--ink-primary)]">
                   {active.t1Deg.toFixed(1)}°
                 </div>
               </div>
               <div className="rounded bg-[var(--surface-card)] p-1.5">
-                <div className="text-[10px] text-[var(--ink-muted)]">θ₂</div>
+                <div className="font-sans text-[10px] text-[var(--ink-muted)]">Elbow (θ₂)</div>
                 <div className="font-semibold text-[var(--ink-primary)]">
                   {active.t2Deg.toFixed(1)}°
                 </div>
               </div>
               <div className="rounded bg-[var(--surface-card)] p-1.5">
-                <div className="text-[10px] text-[var(--ink-muted)]">Tip Error</div>
+                <div className="font-sans text-[10px] text-[var(--ink-muted)]">Tip Error</div>
                 <div className="font-semibold text-[var(--brand-accent)]">
                   {active.error.toFixed(3)}m
                 </div>

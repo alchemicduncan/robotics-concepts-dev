@@ -29,7 +29,12 @@ def _(mo):
 
     Welcome to the companion Python notebook for **Module 5.5**.
 
-    When a robot maps an unknown courtyard without GPS, small odometry drift tears the map apart by the time it walks full circle. Below, we build a **2D Pose Graph** from drifting odometry edges, attach mapped wall landmarks to each pose, and run **Gauss-Newton pose graph relaxation** with a **loop-closure constraint** to watch both the trajectory and the mapped room snap shut cleanly.
+    When a robot maps an unknown courtyard without GPS, small odometry drift tears the map apart by the time it walks full circle. Below, we build a **2D Pose Graph** from drifting odometry edges, attach mapped wall landmarks to each pose, and solve **Pose Graph SLAM** (*Simultaneous Localization and Mapping*) with a **loop-closure constraint** to watch both the trajectory and the mapped room snap shut cleanly.
+
+    ### Python & NumPy Decoder
+    - **`np.diff(true_xy, axis=0)` & `np.cumsum(odom_edges, axis=0)`:** `diff` computes step-to-step displacements `true_xy[i+1] - true_xy[i]`; `cumsum` adds the drifted steps back up into an unclosed spiral.
+    - **Why multiply rows by `np.sqrt(weight)` in Weighted Least Squares?** `np.linalg.lstsq(A, b, rcond=None)` finds `x` that minimizes the sum of **squared** row residuals `||A @ x - b||² = Σ (row_k · x - b_k)²`. Scaling a constraint's row and `rhs` by `w = sqrt(loop_weight)` makes its squared penalty `(√loop_weight * residual)² = loop_weight * residual²` — turning `loop_weight` into the exact spring stiffness of that graph edge!
+    - **`x_opt.reshape(n, 2)`:** Unpacks the flat `2*n` solution vector `[x_0, y_0, x_1, y_1, ...]` back into an `(n, 2)` table of `(x, y)` poses.
     """)
     return
 
@@ -59,14 +64,15 @@ def _(np):
         rows = []
         rhs = []
 
-        # Anchor pose 0 at origin of true frame
+        # Anchor pose 0 at origin of true frame:
+        # Multiply both A-row and rhs by sqrt(anchor_weight) so squared residual scales by anchor_weight!
         for d in range(2):
             r = np.zeros(2 * n)
             r[d] = np.sqrt(anchor_weight)
             rows.append(r)
             rhs.append(np.sqrt(anchor_weight) * drifted_xy[0, d])
 
-        # Sequential odometry constraints: x_{i+1} - x_i = odom_edges[i]
+        # Sequential odometry constraints (unit weight = 1.0): x_{i+1} - x_i = odom_edges[i]
         for i in range(n - 1):
             for d in range(2):
                 r = np.zeros(2 * n)
@@ -76,6 +82,7 @@ def _(np):
                 rhs.append(odom_edges[i, d])
 
         # Loop closure edge: x_0 - x_{n-1} = loop_closure
+        # Again, w = sqrt(loop_weight) gives squared cost w^2 * ||(x_0 - x_{n-1}) - loop_closure||^2
         if loop_weight > 0.0:
             w = np.sqrt(loop_weight)
             for d in range(2):
@@ -164,8 +171,14 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Loop weight trade-off:** Sweep `loop_weight` across `[0.5, 5.0, 50.0, 500.0]` in the cell below and print both the final loop closure gap and the trajectory RMSE against ground truth. Why does a tiny loop weight leave the loop slightly open?
-    2. **False loop closure (perceptual aliasing):** Pass a wrong `loop_closure + np.array([1.8, -1.2])` into `solve_pose_graph` and plot what happens to the map. Notice why real SLAM front-ends use strict outlier rejection (RANSAC / robust kernels) before trusting a loop closure!
+    1. **Loop weight trade-off:** Sweep `loop_weight` across `[0.5, 5.0, 50.0, 500.0]` in the cell below and print both the final loop closure gap and the trajectory **RMSE** (*Root-Mean-Square Error*) against ground truth.
+    2. **False loop closure (perceptual aliasing) & outlier gating:** Two identical-looking courtyard corners can trick a camera into proposing a wrong `loop_closure + np.array([1.8, -1.2])`. Add a simple residual gate (`np.linalg.norm(candidate_closure - expected_closure) < gate_threshold`) so **RANSAC** / front-end outlier rejection drops the bad edge (`loop_weight = 0.0`) before it warps the map!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    In the cell below, compare `_bad_sol` (unfiltered `loop_weight=80.0` on a corrupted closure) against gating: if the proposed loop-closure jump disagrees wildly with odometry + uncertainty bounds, setting `loop_weight=0.0` (or down-weighting via a Huber/Cauchy robust kernel) protects the pose graph from catastrophic warping!
+    </details>
     """)
     return
 
@@ -173,16 +186,27 @@ def _(mo):
 @app.cell
 def _(build_drifting_loop, np, plt, solve_pose_graph):
     # Exercise sandbox — edit and run this cell!
+    # --- Exercise 1: Worked loop_weight stiffness sweep ---
     _true_xy, _drifted_xy, _odom, _closure, _ = build_drifting_loop(n_poses=24, drift_per_step=(0.05, 0.03))
+    print("[Ex 1] Loop-closure stiffness trade-off:")
     for _lw in [0.5, 5.0, 50.0, 500.0]:
         _sol = solve_pose_graph(_drifted_xy, _odom, _closure, loop_weight=_lw)
         _gap = float(np.linalg.norm((_sol[0] - _sol[-1]) - _closure))
         _rmse = float(np.sqrt(np.mean(np.sum((_sol - _true_xy) ** 2, axis=1))))
-        print(f"loop_weight={_lw:5.1f} -> residual gap={_gap:.3f} m, trajectory RMSE={_rmse:.3f} m")
+        print(f"  loop_weight={_lw:5.1f} -> residual gap={_gap:.3f} m, trajectory RMSE={_rmse:.3f} m")
 
-    _bad_sol = solve_pose_graph(_drifted_xy, _odom, _closure + np.array([1.8, -1.2]), loop_weight=80.0)
+    # --- Exercise 2: Perceptual aliasing (false loop closure) vs. outlier gate ---
+    _corrupted_closure = _closure + np.array([1.8, -1.2])  # Try tweaking the outlier error!
+    _bad_sol = solve_pose_graph(_drifted_xy, _odom, _corrupted_closure, loop_weight=80.0)
+    _bad_rmse = float(np.sqrt(np.mean(np.sum((_bad_sol - _true_xy) ** 2, axis=1))))
+    _clean_sol = solve_pose_graph(_drifted_xy, _odom, _closure, loop_weight=80.0)
+    _clean_rmse = float(np.sqrt(np.mean(np.sum((_clean_sol - _true_xy) ** 2, axis=1))))
+    assert _bad_rmse > 2.0 * _clean_rmse
+    print(f"[Ex 2] Clean loop-closure RMSE = {_clean_rmse:.3f} m vs. False loop-closure RMSE = {_bad_rmse:.3f} m!")
+
     _fig_ex, _ax_ex = plt.subplots(figsize=(5.5, 4.0))
     _ax_ex.plot(_true_xy[:, 0], _true_xy[:, 1], ":", color="#16a34a", label="True loop")
+    _ax_ex.plot(_clean_sol[:, 0], _clean_sol[:, 1], "-", lw=1.8, color="#2563eb", label="Valid loop closure")
     _ax_ex.plot(_bad_sol[:, 0], _bad_sol[:, 1], "-o", ms=3.5, color="#dc2626", label="Corrupted by false loop closure")
     _ax_ex.set_aspect("equal")
     _ax_ex.set_title("Exercise: Effect of One False Loop Closure")

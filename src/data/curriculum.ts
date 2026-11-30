@@ -67,7 +67,7 @@ export const RUNTIME_META: Record<
     label: "Native Canvas / SVG",
     shortLabel: "Canvas / SVG",
     description:
-      "Lightweight 60fps 2D geometry, frame transforms, and graph visualizers built directly in React + SVG/Canvas for zero-latency scrubbing.",
+      "Smooth 60fps 2D geometry, coordinate frame, and graph visualizers built in React and SVG/Canvas so sliders respond instantly.",
     techStack: "React + SVG / HTML5 Canvas",
     embedStrategy: "Direct client component island inside Next.js lesson pages",
   },
@@ -75,7 +75,7 @@ export const RUNTIME_META: Record<
     label: "marimo Notebook (WASM)",
     shortLabel: "marimo",
     description:
-      "Reactive Python notebooks running client-side via Pyodide/WASM for numerical tuning, filtering, optimization, and reward shaping labs.",
+      "Interactive Python notebooks running right in your browser via WebAssembly for tuning controllers, filters, and reward functions.",
     techStack: "marimo + NumPy / SciPy (HTML-WASM)",
     embedStrategy:
       "Sandboxed iframe / static WASM export mounted via SandboxHost",
@@ -84,7 +84,7 @@ export const RUNTIME_META: Record<
     label: "3D Scene Inspector",
     shortLabel: "Three.js",
     description:
-      "Interactive 3D coordinate frames, URDF/MJCF kinematic trees, collision capsules, and transform network inspectors.",
+      "Interactive 3D robot skeleton viewers, simple pill/box hitboxes, and coordinate frame inspectors you can orbit in the browser.",
     techStack: "Three.js / React Three Fiber",
     embedStrategy: "Lazy-loaded WebGL island with shared frame state",
   },
@@ -92,7 +92,7 @@ export const RUNTIME_META: Record<
     label: "Physics Sim (MuJoCo WASM)",
     shortLabel: "MuJoCo WASM",
     description:
-      "Real-time rigid-body contact dynamics, gravity-loaded arms, and sim-to-real mismatch experiments running in WebAssembly.",
+      "Real-time 3D physics simulations with gravity, motor forces, and surface contact running locally in WebAssembly.",
     techStack: "MuJoCo WASM + WebGL",
     embedStrategy: "Worker-backed WASM physics loop mounted in SandboxHost",
   },
@@ -106,9 +106,9 @@ export const COURSES: CourseSpec[] = [
     title: "Frames, Transform Networks & Intro to Kinematics",
     shortTitle: "Frames & Kinematics",
     coreFocus:
-      "Give newcomers a clear visual foundation for what kinematics actually is (the geometry of motion without forces), why a single global coordinate grid is never enough, how robots organize dozens of moving parts into a transform network, and how forward and inverse kinematics map between joint angles and 3D space.",
+      "Build a clear visual intuition for robot geometry from scratch: how hinges and sliders create motion without worrying about motor forces yet, why every camera and gripper gets its own local coordinate axes, how a transform tree keeps dozens of moving parts in sync, and how code translates between joint angles and 2D/3D space.",
     whyItMatters:
-      "Choosing and debugging coordinate frames is daily work in modern robotics, from calibrating wrist camera extrinsics and retargeting human teleoperation data to deciding whether a learned policy predicts joint angles or end-effector deltas.",
+      "Picking and debugging coordinate frames comes up constantly in real robotics work — whether you are mounting a camera onto a robot's wrist, mapping a human operator's VR controller movements onto a robot arm, or choosing which coordinate frame an AI model should use to predict motions.",
     accentHex: "#2563eb",
     accentLabel: "Geometry & Frames",
     estimatedHours: "3–4 hrs",
@@ -119,10 +119,10 @@ export const COURSES: CourseSpec[] = [
         slug: "what-is-a-robot-and-kinematics",
         title: "What is a Robot, and What is Kinematics?",
         summary:
-          "Separating motion geometry from forces and torques; rigid links, hinges (revolute joints), and sliders (prismatic joints); counting degrees of freedom on everyday objects and arms.",
+          "See how kinematics studies pure motion geometry before forces enter the picture, meet the two joint types behind almost every robot — hinges (revolute) and sliders (prismatic) — and count degrees of freedom like independent function parameters.",
         keyConcepts: [
-          "Kinematics vs. dynamics",
-          "Rigid links & joints (revolute, prismatic)",
+          "Motion geometry vs. motor forces",
+          "Rigid links, hinges & sliders",
           "Degrees of freedom (DOF)",
         ],
         linkedSandboxId: "dof-explorer",
@@ -131,10 +131,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-1/01_what_is_kinematics_dof.ipynb",
           title: "01 · Joints, Linkages & Degrees of Freedom Lab",
           summary:
-            "Build forward_chain() and sample_reachable_cloud() in Python/NumPy to experiment with revolute hinges, prismatic sliders, and joint locks.",
+            "Write a short Python/NumPy function to chain hinges and sliders together, then sample thousands of random joint settings to plot what the arm can reach.",
           exercises: [
-            "Add a 3rd revolute link and compare the sampled reachable area",
-            "Swap Joint 1 to a prismatic slider and measure its straight-line span",
+            "Add a 3rd rotating hinge link and see how the reachable dot cloud fills in",
+            "Swap Joint 1 to a straight-line slider and measure its horizontal span",
           ],
         },
       },
@@ -144,11 +144,11 @@ export const COURSES: CourseSpec[] = [
         slug: "coordinate-frames",
         title: "Coordinate Frames",
         summary:
-          "Why cameras, grippers, and wheels each need their own local point of view; 2D offsets and heading angles; understanding 2×2 rotation matrices visually as geometric recipes rather than abstract number tables.",
+          "Learn why cameras, wheels, and grippers each carry their own local coordinate axes (much like nested CSS divs), and read 2×2 rotation matrices visually as direction arrows instead of memorized trig tables.",
         keyConcepts: [
-          "Local vs. global coordinate frames",
-          "2D translation & heading",
-          "Visual 2×2 rotation matrices",
+          "Room vs. robot-local coordinates",
+          "2D position & compass heading",
+          "2×2 rotation matrices as axis arrows",
         ],
         linkedSandboxId: "coordinate-frames-lab",
         companionNotebook: {
@@ -156,10 +156,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-1/02_coordinate_frames_rotations.ipynb",
           title: "02 · Coordinate Frames & 2×2 Rotation Matrix Lab",
           summary:
-            "Write world_to_robot() and robot_to_world() transforms in NumPy and plot side-by-side Room Frame vs. Robot Local Frame views.",
+            "Write clean world_to_robot() and robot_to_world() helper functions in NumPy and plot the exact same scene from the room's view and the robot's view.",
           exercises: [
-            "Verify R(θ).T @ R(θ) equals the 2×2 identity matrix",
-            "Transform 5 local LiDAR obstacle points into room coordinates",
+            "Check in code that multiplying a rotation matrix by its transpose gives the 2×2 identity matrix",
+            "Convert 5 obstacle points from a robot's onboard laser scanner into room coordinates",
           ],
         },
       },
@@ -169,11 +169,11 @@ export const COURSES: CourseSpec[] = [
         slug: "transform-networks-tf-trees",
         title: "Transform Networks (TF Trees)",
         summary:
-          "Packing translation and rotation into homogeneous matrices; organizing parent and child frames into a directed tree; inverting and chaining transforms to map sensor detections into gripper coordinates; stepping into 3D orientations and why quaternions avoid gimbal lock.",
+          "Bundle rotation and translation into a single 3×3 matrix, connect every part of a robot into a loop-free parent-child tree (like relative file paths), walk arrows forward and backward to convert camera detections into gripper coordinates, and see why 3D engines use quaternions to avoid gimbal lock.",
         keyConcepts: [
-          "Homogeneous transform matrices",
-          "Directed TF trees & inversions",
-          "3D orientations & quaternions",
+          "All-in-one 3×3 transform matrices",
+          "Parent-child TF trees & undo transforms",
+          "3D rotations, gimbal lock & quaternions",
         ],
         linkedSandboxId: "tf-tree-inspector",
         companionNotebook: {
@@ -181,10 +181,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-1/03_transform_networks_tf_trees.ipynb",
           title: "03 · Homogeneous Matrices & TF Tree Lookup Lab",
           summary:
-            "Implement make_se2(), invert_se2(), and a working TFTree class that chains forward and inverted edges between any two frames.",
+            "Build 3×3 transform helpers and a small TFTree Python class that finds the path between any two coordinate frames and multiplies the matrices along it.",
           exercises: [
-            "Attach a new gripper_tip child frame to wrist and query mug in gripper_tip",
-            "Verify lookup(A, B) @ lookup(B, A) equals identity",
+            "Attach a new gripper_tip child frame to the wrist and look up where the coffee mug sits relative to it",
+            "Verify that looking up A-to-B multiplied by B-to-A gives the identity matrix",
           ],
         },
       },
@@ -194,11 +194,11 @@ export const COURSES: CourseSpec[] = [
         slug: "forward-kinematics",
         title: "Forward Kinematics",
         summary:
-          "Walking the transform tree from base to hand; comparing right-triangle geometry with chained transforms on 2-link and 3-link planar arms; sweeping joint limits to visualize the reachable workspace and full end-effector pose.",
+          "Start from known joint angles and calculate exactly where the robot's hand (end-effector) lands in space — first with everyday right triangles, then by chaining frame matrices down 2-link and 3-link arms to map out the reachable workspace.",
         keyConcepts: [
-          "Chaining joint transforms",
-          "2-link & 3-link planar arms",
-          "Reachable workspace & end-effector pose",
+          "Chaining joint matrices base-to-gripper",
+          "2-link & 3-link flat (planar) arms",
+          "Reachable workspace & dead zones",
         ],
         linkedSandboxId: "pov-frame-switcher",
         companionNotebook: {
@@ -206,10 +206,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-1/04_forward_kinematics.ipynb",
           title: "04 · Forward Kinematics: Triangles vs. Chained SE(2)",
           summary:
-            "Compare closed-form right-triangle trig against chained 3×3 homogeneous transforms for 2-link and 3-link arms, and plot joint-limited workspaces.",
+            "Compare basic right-triangle trig against chained 3×3 matrices on 2-link and 3-link arms, and plot how mechanical joint limits clip the workspace.",
           exercises: [
-            "Sweep joint limits [-90°, 90°] to plot the clipped reachable workspace",
-            "Extend fk_chain_se2() to a 4-link planar arm",
+            "Restrict each joint to [-90°, 90°] and plot the clipped reachable region",
+            "Extend the matrix-chaining function to handle a 4-link arm with one extra loop turn",
           ],
         },
       },
@@ -219,11 +219,11 @@ export const COURSES: CourseSpec[] = [
         slug: "inverse-kinematics",
         title: "Inverse Kinematics",
         summary:
-          "Working backward from a desired hand pose to joint angles; why targets can be unreachable, ambiguous (elbow-up vs. elbow-down), or stuck at stretched-out singularities; triangle geometry vs. iterative solvers like Cyclic Coordinate Descent.",
+          "Flip the problem around: given a target (x, y) spot for the gripper, solve for the joint angles that reach it — exploring elbow-up vs. elbow-down choices, out-of-reach targets, stretched-straight lockups (singularities), and one-shot formulas vs. step-by-step loops.",
         keyConcepts: [
-          "Elbow-up vs. elbow-down ambiguity",
-          "Workspace boundaries & singularities",
-          "Geometric vs. iterative IK (CCD)",
+          "Elbow-up vs. elbow-down solutions",
+          "Out-of-reach targets & straight-arm lockups",
+          "One-shot trig vs. step-by-step solvers (CCD)",
         ],
         linkedSandboxId: "iterative-ik-playground",
         companionNotebook: {
@@ -231,10 +231,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-1/05_inverse_kinematics.ipynb",
           title: "05 · Inverse Kinematics: Geometric vs. Iterative CCD",
           summary:
-            "Implement closed-form law-of-cosines IK alongside iterative Cyclic Coordinate Descent (CCD) and plot convergence error across iterations.",
+            "Write both an exact triangle-formula IK solver and a step-by-step Cyclic Coordinate Descent (CCD) loop in Python, then watch the tip error shrink each turn.",
           exercises: [
-            "Test a target right on the singularity boundary r = L₁ + L₂",
-            "Adapt solve_ik_ccd() to handle a 3-link planar arm",
+            "Test a target right on the fully stretched outer circle r = L₁ + L₂",
+            "Extend your step-by-step CCD loop so a 3-link arm can reach targets cleanly",
           ],
         },
       },
@@ -244,11 +244,11 @@ export const COURSES: CourseSpec[] = [
         slug: "end-to-end-pick-and-place-loop",
         title: "End-to-End Pick and Place Loop",
         summary:
-          "Combining camera frame detection, transform tree lookup, inverse kinematics, and forward kinematics verification in a tabletop task, plus how modern neural policies rely on these exact frame choices.",
+          "Wire everything from Course 1 into one working pipeline — camera detection, TF tree coordinate conversion, inverse kinematics, and forward kinematics verification — and see why modern AI control functions care deeply about coordinate frames.",
         keyConcepts: [
-          "Camera-to-gripper transform chain",
-          "IK planning & FK verification",
-          "Frame choices in learned policies",
+          "5-stage camera-to-gripper pipeline",
+          "Solving IK & double-checking with FK",
+          "Relative nudges (deltas) in AI policies",
         ],
         linkedSandboxId: "pick-and-place-loop",
         companionNotebook: {
@@ -256,10 +256,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-1/06_end_to_end_pick_and_place.ipynb",
           title: "06 · End-to-End Tabletop Pick-and-Place Loop",
           summary:
-            "Chain camera detection, TF tree lookup, IK solving, and FK verification in Python, and test what happens when the workbench shifts.",
+            "Connect camera coordinates, TF tree lookups, IK, and FK checks in a single Python script, then simulate what breaks when the workbench gets bumped.",
           exercises: [
-            "Add a pre-grasp lift waypoint above the block before placing",
-            "Inject a 2 cm camera calibration offset and measure the grasp miss",
+            "Add a safe hover waypoint 10 cm above the block before lowering to grasp",
+            "Simulate a 2 cm camera mounting error and measure how far the gripper misses",
           ],
         },
       },
@@ -273,7 +273,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 1,
         moduleNumber: 1,
         description:
-          "Toggle joint locks and switch between revolute hinges and prismatic sliders to see how each joint adds or constrains degrees of freedom.",
+          "Lock and unlock individual joints or swap hinges for straight sliders to see how each active joint changes the blue cloud of reachable points.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -294,7 +294,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 1,
         moduleNumber: 2,
         description:
-          "Move a mobile robot and target cone around a room, switch between Room and Robot POV, and watch the 2×2 rotation matrix columns track the robot's axes.",
+          "Drive a small robot and target cone around a room, flip between the room's view and the robot's view, and watch the 2×2 rotation matrix columns mirror the robot's axes.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -315,7 +315,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 1,
         moduleNumber: 3,
         description:
-          "Click any source and target frame in a directed transform tree to see forward edges, inverted parent links, and the chained SE(2) matrix update live.",
+          "Pick any two coordinate frames in a tabletop robot tree to highlight forward steps, backward undo steps, and the combined 3×3 transform matrix.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -336,7 +336,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 1,
         moduleNumber: 4,
         description:
-          "Scrub 2-link or 3-link joint angles, overlay right-triangle projections, sweep the reachable workspace, and recenter the grid around the world, base, or tool.",
+          "Scrub joint angles on a 2-link or 3-link arm, overlay right-triangle math, reveal the reachable ring, and re-center the grid on the world, base, or gripper.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -358,7 +358,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 1,
         moduleNumber: 5,
         description:
-          "Drag a target crosshair in the plane and compare closed-form triangle IK (elbow-up vs. elbow-down) against step-by-step Cyclic Coordinate Descent iterations.",
+          "Drag a target crosshair around the workspace to compare instant triangle-formula IK (elbow-up vs. elbow-down) against a step-by-step CCD loop.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -379,7 +379,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 1,
         moduleNumber: 6,
         description:
-          "Step through a complete tabletop pick-and-place cycle from camera detection and TF lookup to IK solving and FK verification, and compare learned policy frame choices.",
+          "Step through a 5-stage tabletop pick-and-place task from camera detection to placement, then test how different coordinate frame choices help AI policies adapt.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -401,9 +401,9 @@ export const COURSES: CourseSpec[] = [
     title: "Robot Modeling, Velocities & Physical Structure",
     shortTitle: "Modeling & Velocities",
     coreFocus:
-      "Scale up from simple linkages to complete, multi-branched robots described in software, and move from static positions to instantaneous velocities, singularities, and static force mappings.",
+      "Grow from simple flat linkages to full multi-limbed robots defined in XML files, and move from static poses to smooth velocities, straight-arm speed bottlenecks, and wheeled mobile bases.",
     whyItMatters:
-      "Every modern simulation workflow in MuJoCo, Isaac, or Drake depends on well-structured URDF or MJCF files, fast convex collision primitives, and Jacobian-based velocity controllers or safety wrappers.",
+      "Whenever you load a robot into a physics simulator like MuJoCo, Isaac, or Drake, you rely on URDF/MJCF XML robot skeleton files, convex collision primitives (simple pill/box hitboxes for fast physics), and the Jacobian — the lookup matrix connecting motor speeds to hand speed.",
     accentHex: "#059669",
     accentLabel: "Structure & Jacobians",
     estimatedHours: "3–4 hrs",
@@ -414,11 +414,11 @@ export const COURSES: CourseSpec[] = [
         slug: "kinematic-trees-and-robot-descriptions",
         title: "Kinematic Trees and Robot Description Formats",
         summary:
-          "Moving from single serial arms to branched quadrupeds and humanoids; reading and authoring links, joints, origin offsets, and limits in URDF and MJCF.",
+          "Scale up from a single arm chain to branched four-legged robots and humanoids by reading and writing URDF and MJCF — the standard XML robot skeleton files that define links, joints, offsets, and angle limits.",
         keyConcepts: [
-          "Branched kinematic trees",
-          "URDF & MJCF XML structure",
-          "Joint origins, axes, and limits",
+          "Branched robot trees (arms & legs)",
+          "URDF & MJCF XML skeleton files",
+          "Joint origins, spin axes & limits",
         ],
         linkedSandboxId: "urdf-capsule-editor",
         companionNotebook: {
@@ -426,10 +426,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-2/01_kinematic_trees_urdf.ipynb",
           title: "01 · Kinematic Trees & URDF Parsing Lab",
           summary:
-            "Parse branched URDF XML descriptions in Python, inspect parent-child joint limits, and compute link poses across an articulated arm or quadruped leg.",
+            "Parse a URDF XML robot skeleton file in Python, inspect parent-child joint limits, and calculate every link's 3D pose across a branched robot.",
           exercises: [
-            "Add a second quadruped leg branch to the URDF tree and verify its foot pose",
-            "Enforce joint angle limits during forward kinematics traversal",
+            "Add a second leg branch to the XML skeleton tree and compute its foot position",
+            "Clamp out-of-range joint angles to their XML limits during forward kinematics",
           ],
         },
       },
@@ -439,11 +439,11 @@ export const COURSES: CourseSpec[] = [
         slug: "visual-meshes-vs-collision-primitives",
         title: "Visual Meshes vs. Collision Primitives",
         summary:
-          "Why simulators separate detailed display geometry from simplified spheres, capsules, and boxes to run thousands of fast contact checks per second.",
+          "See why physics engines draw pretty 3D meshes on screen while secretly wrapping links in convex collision primitives — simple pill, sphere, and box hitboxes (just like game engines) — to check thousands of contacts per second.",
         keyConcepts: [
-          "Visual vs. collision geometry",
-          "Convex primitives (capsules, spheres, boxes)",
-          "Contact-check performance trade-offs",
+          "Display meshes vs. physics hitboxes",
+          "Simple pill, sphere & box hitboxes",
+          "Fast contact-check performance",
         ],
         linkedSandboxId: "urdf-capsule-editor",
         companionNotebook: {
@@ -451,10 +451,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-2/02_visual_vs_collision_primitives.ipynb",
           title: "02 · Visual Meshes vs. Collision Capsules Lab",
           summary:
-            "Implement exact point-to-capsule distance checks and benchmark primitive contact checks against dense polygon vertices.",
+            "Write a fast point-to-pill (capsule) distance function in Python and benchmark how much quicker simple hitboxes run than checking thousands of mesh triangles.",
           exercises: [
-            "Compute minimum clearance between two moving capsules in 2D",
-            "Fit an enclosing capsule radius around a sampled link mesh",
+            "Calculate the shortest gap between two moving pill hitboxes in 2D",
+            "Fit a tight pill hitbox radius around a cloud of 3D mesh vertices",
           ],
         },
       },
@@ -464,21 +464,21 @@ export const COURSES: CourseSpec[] = [
         slug: "standardized-arm-conventions",
         title: "Standardized Arm Conventions",
         summary:
-          "Classic Denavit-Hartenberg parameters alongside modern Product of Exponentials and screw axes defined in the robot's home posture.",
+          "Demystify Denavit-Hartenberg (DH) tables and Product of Exponentials (PoE) — the two standard ways to write 3D joint geometry in code — so you can read datasheets and modern robotics libraries without getting lost.",
         keyConcepts: [
-          "Denavit-Hartenberg (DH) parameters",
-          "Product of Exponentials (PoE)",
-          "Screw axes in home configuration",
+          "Denavit-Hartenberg (DH) compact tables",
+          "Product of Exponentials (PoE) spin axes",
+          "Defining joints in a zero-angle home pose",
         ],
         companionNotebook: {
           pyPath: "notebooks/course-2/03_standardized_arm_conventions.py",
           ipynbPath: "notebooks/colab/course-2/03_standardized_arm_conventions.ipynb",
           title: "03 · DH Parameters vs. Product of Exponentials",
           summary:
-            "Build both a Denavit-Hartenberg FK solver and a 2D/3D screw-axis Product of Exponentials solver and assert they agree on tip pose.",
+            "Implement both a classic DH-table solver and a home-pose spin-axis (Product of Exponentials) solver in NumPy and verify they land on the exact same 3D pose.",
           exercises: [
-            "Convert a 3-link arm from DH table entries into home-frame screw axes",
-            "Verify Rodrigues' rotation formula on a tilted 3D joint axis",
+            "Translate a 3-joint datasheet DH table into intuitive home-pose spin axes",
+            "Test 3D rotation around an angled joint axis and verify the resulting tip coordinates",
           ],
         },
       },
@@ -488,11 +488,11 @@ export const COURSES: CourseSpec[] = [
         slug: "differential-kinematics-and-jacobians",
         title: "Differential Kinematics and Jacobians",
         summary:
-          "Relating joint speeds to end-effector linear and angular velocity; drawing manipulability ellipsoids; seeing physically and mathematically why rank loss at singularities causes joint speeds to spike.",
+          "Meet the Jacobian — the lookup matrix connecting motor speeds to hand speed — and draw speed bubbles (manipulability ellipsoids) to see why a nearly straight arm forces motors to spin wildly.",
         keyConcepts: [
-          "Velocity Jacobian J(q)",
-          "Manipulability ellipsoids",
-          "Singularities & rank loss",
+          "Jacobian: motor-to-hand speed matrix",
+          "Directional speed bubbles (ellipsoids)",
+          "Straight-arm speed spikes & damping",
         ],
         linkedSandboxId: "manipulability-ellipsoid",
         companionNotebook: {
@@ -500,10 +500,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-2/04_differential_kinematics_jacobians.ipynb",
           title: "04 · Jacobians, Singularities & Manipulability Ellipsoids",
           summary:
-            "Compute J(q), run SVD to plot velocity manipulability ellipses, and compare exact vs. damped least-squares joint velocities near full extension.",
+            "Build the Jacobian matrix in NumPy, draw the arm's directional speed bubble, and add a small safety damping term so motor speeds stay calm near full extension.",
           exercises: [
-            "Sweep θ₂ toward 0° and plot the Jacobian condition number explosion",
-            "Tune damping λ to keep joint speeds bounded across a singularity",
+            "Straighten the elbow toward 0° and plot how naive motor speed commands spike",
+            "Tune the damping knob λ to keep joint speeds smooth right through full extension",
           ],
         },
       },
@@ -513,11 +513,11 @@ export const COURSES: CourseSpec[] = [
         slug: "static-force-duality-and-mobile-bases",
         title: "Static Force Duality and Mobile Bases",
         summary:
-          "Using the Jacobian transpose to map external tip forces to holding joint torques; modeling holonomic vs. nonholonomic wheel constraints across differential drive, Ackermann steering, and omniwheel platforms.",
+          "Flip the Jacobian (transpose) to figure out how much motor twist holds up a heavy weight at the hand, then compare holonomic vs. nonholonomic wheeled robots — omni-directional rollers that slide sideways vs. car-like wheels that have to parallel park.",
         keyConcepts: [
-          "Static force duality (τ = JᵀF)",
-          "Holonomic vs. nonholonomic constraints",
-          "Differential drive, Ackermann & omniwheels",
+          "Holding heavy loads with Jacobian transpose",
+          "Omni-directional vs. car-like wheel rules",
+          "Two-wheel, car-steered & omniwheel bases",
         ],
         linkedSandboxId: "mobile-base-arena",
         companionNotebook: {
@@ -525,10 +525,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-2/05_static_force_duality_mobile_bases.ipynb",
           title: "05 · Static Force Duality & Wheeled Base Kinematics",
           summary:
-            "Compute holding joint torques via τ = JᵀF and simulate differential-drive, Ackermann, and omniwheel paths around the Instantaneous Center of Curvature.",
+            "Use the transposed Jacobian to calculate joint holding forces, then simulate two-wheel, car-steered, and omni-directional bases navigating tight turns.",
           exercises: [
-            "Find the tip force direction that requires zero elbow holding torque",
-            "Simulate a differential-drive parallel-parking maneuver from wheel speeds",
+            "Find the push direction on the hand that lines up with the forearm and needs zero elbow effort",
+            "Script wheel speeds to parallel-park a two-wheel differential-drive robot into a tight bay",
           ],
         },
       },
@@ -542,7 +542,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 2,
         moduleNumber: 1,
         description:
-          "Edit a live URDF/MJCF tree snippet and toggle between detailed visual meshes and simplified collision capsules in 3D.",
+          "Edit an XML robot skeleton snippet live and fade between detailed 3D display meshes and simple pill/box physics hitboxes.",
         runtime: "threejs",
         implemented: true,
         controls: [
@@ -563,7 +563,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 2,
         moduleNumber: 4,
         description:
-          "Move a 2-link arm toward full extension and watch its velocity manipulability ellipsoid collapse while required joint speeds spike.",
+          "Stretch a 2-link arm toward full extension to watch its directional speed bubble flatten out while required motor speeds shoot up.",
         runtime: "marimo",
         implemented: true,
         notebookPath: "notebooks/course-2/04_differential_kinematics_jacobians.py",
@@ -586,7 +586,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 2,
         moduleNumber: 5,
         description:
-          "Drive differential-drive, Ackermann car-steering, and omniwheel robots through a tight parallel-parking course to feel nonholonomic constraints.",
+          "Drive two-wheel, car-steering, and omni-directional robots into a tight parking spot to feel the difference between car-like and sideways-sliding wheel rules.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -608,9 +608,9 @@ export const COURSES: CourseSpec[] = [
     title: "Motion Planning & Navigation",
     shortTitle: "Motion Planning",
     coreFocus:
-      "Teach how a robot finds safe, collision-free paths around obstacles and turns rough geometric paths into smooth, physically executable trajectories over time.",
+      "Learn how software routes a robot safely around obstacles — using the same graph-search mindset you already know from coding — and smooths sharp waypoints into gentle, timed motions.",
     whyItMatters:
-      "Classical planners remain standard for warehouse navigation, industrial arms, and autonomous synthetic data generation for training imitation learning models.",
+      "Search and sampling planners power warehouse mobile robots and factory arms every day, and modern AI teams use them to automatically generate millions of collision-free training demonstrations in simulation.",
     accentHex: "#d97706",
     accentLabel: "Search & Trajectories",
     estimatedHours: "3–4 hrs",
@@ -621,11 +621,11 @@ export const COURSES: CourseSpec[] = [
         slug: "configuration-space-intuition",
         title: "Configuration Space (C-Space) Intuition",
         summary:
-          "Shrinking a multi-joint arm or shaped mobile base into a single point moving through joint angle space while mapping physical obstacles into C-space regions.",
+          "Turn a bulky multi-joint arm into a single dot moving on a 2D map of joint angles — called Configuration Space (C-Space) — so dodging obstacles becomes simple pathfinding on a grid.",
         keyConcepts: [
-          "Workspace vs. Configuration Space",
-          "C-space obstacle inflation",
-          "Shortest path in joint space",
+          "Physical space vs. joint-angle map (C-Space)",
+          "Padding obstacles by robot radius",
+          "Pathfinding directly in joint angles",
         ],
         linkedSandboxId: "workspace-cspace-mapper",
         companionNotebook: {
@@ -633,10 +633,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-3/01_configuration_space_intuition.ipynb",
           title: "01 · Workspace to C-Space Obstacle Mapping Lab",
           summary:
-            "Sample a 2-link arm across (θ₁, θ₂), check segment-circle collisions, and run BFS directly in configuration space to dodge physical obstacles.",
+            "Sweep a 2-link arm across a grid of (θ₁, θ₂) angles in Python, mark which angle pairs hit obstacles, and run Breadth-First Search (BFS) to route around them.",
           exercises: [
-            "Add a second circular obstacle and observe how C-space islands merge",
-            "Find the shortest collision-free joint-space path around a barrier",
+            "Drop a second circular pillar into the room and watch how the forbidden C-Space blobs change",
+            "Find the shortest collision-free sequence of joint angles from start to goal",
           ],
         },
       },
@@ -646,11 +646,11 @@ export const COURSES: CourseSpec[] = [
         slug: "grid-search-and-graph-planning",
         title: "Grid Search and Graph Planning",
         summary:
-          "Occupancy grids, costmaps, Breadth-First Search, Dijkstra, and A* heuristics for 2D navigation.",
+          "Apply classic graph algorithms — Breadth-First Search (BFS), Dijkstra, and A* — to 2D floorplan grids with extra safety-cost buffers near walls.",
         keyConcepts: [
-          "Occupancy grids & costmaps",
-          "BFS, Dijkstra & A* heuristics",
-          "Admissibility & search frontier",
+          "Floorplan grids & wall safety buffers",
+          "BFS, Dijkstra & A* distance hints",
+          "Keeping A* shortcuts honest (admissibility)",
         ],
         linkedSandboxId: "astar-vs-rrt",
         companionNotebook: {
@@ -658,10 +658,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-3/02_grid_search_astar.ipynb",
           title: "02 · Grid Search, Dijkstra & A* Heuristics Lab",
           summary:
-            "Implement BFS, Dijkstra, and A* on 2D occupancy grids with obstacle costmaps and compare expanded node counts side-by-side.",
+            "Write BFS, Dijkstra, and A* on a 2D floorplan grid in Python and count how many fewer cells A* visits thanks to its straight-line distance hint.",
           exercises: [
-            "Test an inadmissible (over-weighted) heuristic and compare path optimality",
-            "Add soft obstacle inflation costs near walls",
+            "Exaggerate the A* distance weight and see how it trades path shortness for search speed",
+            "Add a gentle penalty buffer around walls so the planned path stays centered in hallways",
           ],
         },
       },
@@ -671,11 +671,11 @@ export const COURSES: CourseSpec[] = [
         slug: "sampling-based-planners",
         title: "Sampling-Based Planners for High Dimensions",
         summary:
-          "Why grid search explodes on 6- and 7-joint arms; building Probabilistic Roadmaps (PRM) and Rapidly-Exploring Random Trees (RRT and RRT*).",
+          "See why a 6-joint arm has too many angle combinations for a grid (100⁶ = 1 trillion cells!), and solve high-DOF planning by growing random search trees (PRM, RRT, and path-tidying RRT*).",
         keyConcepts: [
-          "Curse of dimensionality",
-          "Probabilistic Roadmaps (PRM)",
-          "RRT & asymptotically optimal RRT*",
+          "Why grids blow up in 6+ dimensions",
+          "Random roadmap graphs (PRM)",
+          "Growing & tidying random trees (RRT & RRT*)",
         ],
         linkedSandboxId: "astar-vs-rrt",
         companionNotebook: {
@@ -683,10 +683,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-3/03_sampling_based_planners_rrt.ipynb",
           title: "03 · Sampling-Based Planners: PRM, RRT & RRT*",
           summary:
-            "Grow an RRT and rewiring RRT* tree through narrow passages and compare path length improvement over iterations.",
+            "Code an RRT random tree and an RRT* rewiring tree in Python to thread paths through narrow gaps, then add a shortcut pass to clean up zigzags.",
           exercises: [
-            "Vary the goal-bias probability and step size through a narrow corridor",
-            "Add shortcut path pruning to smooth a raw RRT solution",
+            "Tune how often random samples aim straight at the goal when threading a narrow doorway",
+            "Write a post-processing loop that replaces jagged RRT corners with straight shortcuts",
           ],
         },
       },
@@ -696,21 +696,21 @@ export const COURSES: CourseSpec[] = [
         slug: "local-reactive-obstacle-avoidance",
         title: "Local Reactive Obstacle Avoidance",
         summary:
-          "Artificial potential fields, local minima traps, and velocity-space rollout methods like the Dynamic Window Approach.",
+          "Dodge moving people and unexpected clutter on the fly using virtual magnet-like attraction/repulsion (potential fields) and short forward speed previews (Dynamic Window Approach).",
         keyConcepts: [
-          "Attractive & repulsive potential fields",
-          "Local minima traps",
-          "Dynamic Window Approach (DWA)",
+          "Goal pull vs. obstacle push forces",
+          "Getting stuck in U-shaped cul-de-sacs",
+          "Short-horizon speed previews (DWA)",
         ],
         companionNotebook: {
           pyPath: "notebooks/course-3/04_local_reactive_obstacle_avoidance.py",
           ipynbPath: "notebooks/colab/course-3/04_local_reactive_obstacle_avoidance.ipynb",
           title: "04 · Potential Fields & Dynamic Window Approach",
           summary:
-            "Simulate artificial potential fields getting caught in a U-shaped trap, then escape using Dynamic Window velocity rollouts.",
+            "Watch a simple push-pull controller get trapped inside a U-shaped barrier, then escape cleanly by scoring short 1-second speed rollouts.",
           exercises: [
-            "Place a U-shaped obstacle and tune repulsive gain to trigger a local minimum",
-            "Adjust DWA heading vs. clearance weights and compare trajectories",
+            "Build a U-shaped obstacle that balances goal pull and wall push so the robot stalls",
+            "Adjust heading vs. wall-clearance weights in DWA to steer smoothly around the trap",
           ],
         },
       },
@@ -720,11 +720,11 @@ export const COURSES: CourseSpec[] = [
         slug: "trajectory-smoothing-time-parameterization",
         title: "Trajectory Smoothing and Time Parameterization",
         summary:
-          "Converting jagged planner waypoints into smooth polynomial splines that respect maximum velocity, acceleration, and jerk limits.",
+          "Turn sharp connect-the-dots waypoints into smooth polynomial curves with gentle speed ramp-ups and ramp-downs so real motors don't shudder or slam.",
         keyConcepts: [
-          "Cubic & quintic splines",
-          "Trapezoidal & S-curve velocity profiles",
-          "Velocity, acceleration & jerk bounds",
+          "Smooth polynomial curves (splines)",
+          "Gentle speed ramp-up & ramp-down profiles",
+          "Speed, acceleration & jerk (jolt) limits",
         ],
         linkedSandboxId: "velocity-profile-tuner",
         companionNotebook: {
@@ -732,10 +732,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-3/05_trajectory_smoothing_time_parameterization.ipynb",
           title: "05 · Trajectory Smoothing & Time Parameterization",
           summary:
-            "Generate trapezoidal and quintic minimum-jerk trajectories and inspect position, velocity, acceleration, and jerk limits.",
+            "Fit smooth curves through waypoints in Python and plot position, speed, acceleration, and jerk (rate of change of acceleration) side by side.",
           exercises: [
-            "Compute the triangular velocity limit when distance is too short for cruise speed",
-            "Chain two cubic spline segments with continuous velocity at the via-point",
+            "Handle short moves where the robot must start braking before it ever hits top cruise speed",
+            "Join two curve segments through a middle waypoint without pausing speed to zero",
           ],
         },
       },
@@ -749,7 +749,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 3,
         moduleNumber: 1,
         description:
-          "Drag obstacles around a 2-link arm on the left and watch the corresponding collision regions morph live in the (θ₁, θ₂) configuration space on the right.",
+          "Drag circular obstacles around a 2-link arm on the left and watch the forbidden joint-angle blobs reshape live on the (θ₁, θ₂) map on the right.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -770,7 +770,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 3,
         moduleNumber: 2,
         description:
-          "Draw walls and narrow passages, then race BFS, Dijkstra, A*, and RRT side-by-side to compare node expansions, path optimality, and exploration shape.",
+          "Paint walls and hallways on a grid, then race BFS, Dijkstra, A*, and random-tree RRT side by side to see how each explores space.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -791,7 +791,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 3,
         moduleNumber: 5,
         description:
-          "Turn raw waypoints into smooth time-parameterized trajectories and inspect position, velocity, acceleration, and jerk curves in a reactive marimo notebook.",
+          "Adjust speed, acceleration, and jolt (jerk) limits on raw waypoints and watch smooth timing curves update live in an interactive Python notebook.",
         runtime: "marimo",
         implemented: true,
         notebookPath: "notebooks/course-3/05_trajectory_smoothing_time_parameterization.py",
@@ -814,9 +814,9 @@ export const COURSES: CourseSpec[] = [
     title: "Feedback Control & Robot Dynamics",
     shortTitle: "Control & Dynamics",
     coreFocus:
-      "Bridge pure geometry to physical forces, mass, gravity, and closed-loop motor commands so a robot actually tracks desired motions cleanly in the real world.",
+      "Connect clean geometric targets to real physical mass, gravity, and motor forces — building fast feedback loops that keep an arm steady and gentle even when bumped or carrying heavy objects.",
     whyItMatters:
-      "High-level learned policies almost never output raw motor voltages directly at kilohertz rates; they command targets into fast PD, impedance, or whole-body torque controllers that keep hardware stable under contact and payload shifts.",
+      "Even the smartest AI robot models rarely send raw electrical currents straight to motors; instead, they pass target poses at 20–50 Hz down into a fast 1,000 Hz spring-and-damper feedback loop that handles gravity, bumps, and safe physical contact.",
     accentHex: "#dc2626",
     accentLabel: "Forces & Control",
     estimatedHours: "4–5 hrs",
@@ -827,11 +827,11 @@ export const COURSES: CourseSpec[] = [
         slug: "open-loop-vs-closed-loop-feedback",
         title: "Open-Loop vs. Closed-Loop Feedback",
         summary:
-          "Why blind motor commands drift or sag under gravity and friction; error signals, feedback loops, and disturbance rejection.",
+          "See why sending a fixed, blind motor push (open-loop) droops as soon as gravity or payload weight changes, and how measuring error in a live feedback loop (closed-loop) keeps the arm on target.",
         keyConcepts: [
-          "Open-loop drift & steady-state sag",
-          "Error signals & negative feedback",
-          "Disturbance rejection",
+          "Blind commands vs. live sensor feedback",
+          "Tracking error (target minus actual)",
+          "Shrugging off unexpected bumps & weights",
         ],
         linkedSandboxId: "gravity-pid-tuner",
         companionNotebook: {
@@ -839,10 +839,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-4/01_open_loop_vs_closed_loop.ipynb",
           title: "01 · Open-Loop vs. Closed-Loop Feedback Lab",
           summary:
-            "Simulate a single-joint arm under gravity and compare blind open-loop torque commands against closed-loop feedback under payload shifts.",
+            "Simulate a single-joint arm fighting gravity in Python and compare a blind motor command against a live error-correcting feedback loop.",
           exercises: [
-            "Double the link mass and measure how far open-loop sags vs. closed-loop",
-            "Inject a step disturbance torque at t = 1.5 s and watch recovery",
+            "Double the weight in the gripper and compare how far blind control sags vs. feedback control",
+            "Give the arm an unexpected downward shove at t = 1.5 s and plot how feedback recovers",
           ],
         },
       },
@@ -852,11 +852,11 @@ export const COURSES: CourseSpec[] = [
         slug: "pid-control-intuition-and-tuning",
         title: "PID Control Intuition and Practical Tuning",
         summary:
-          "Understanding proportional spring stiffness, derivative damping, and integral steady-state error correction, alongside integral windup and sensor noise limits.",
+          "Build physical intuition for the workhorse PID controller: a virtual spring pulling toward the target (P), a virtual shock absorber stopping bounce (D), and a memory term fixing stubborn droop (I) — plus what goes wrong when motors max out.",
         keyConcepts: [
-          "Proportional (spring) & Derivative (damper)",
-          "Integral action & windup",
-          "Overshoot, settling time & sensor noise",
+          "Virtual spring (P) & shock absorber (D)",
+          "Fixing stubborn gravity droop (I) & windup",
+          "Balancing snap, bounce & noisy sensors",
         ],
         linkedSandboxId: "gravity-pid-tuner",
         companionNotebook: {
@@ -864,10 +864,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-4/02_pid_control_tuning.ipynb",
           title: "02 · Gravity-Loaded PID Tuning & Windup Lab",
           summary:
-            "Tune Kp, Ki, and Kd on a gravity-loaded pendulum arm, observe integral windup under torque saturation, and test anti-windup clamping.",
+            "Tune spring (Kp), memory (Ki), and damping (Kd) gains on a gravity-loaded arm in Python, trigger motor-limit windup, and fix it with a one-line clamp.",
           exercises: [
-            "Trigger integral windup with a tight torque limit and add anti-windup clamping",
-            "Add high-frequency encoder noise and inspect derivative kick on Kd",
+            "Cap maximum motor force to trigger integral overshoot, then add an anti-windup clamp",
+            "Inject realistic angle-sensor jitter and see why cranking Kd too high makes motors buzz",
           ],
         },
       },
@@ -877,11 +877,11 @@ export const COURSES: CourseSpec[] = [
         slug: "mass-center-of-mass-inertia-tensors",
         title: "Mass, Center of Mass, and Inertia Tensors",
         summary:
-          "How mass distribution shapes rotational inertia, and why placing heavy actuators near the shoulder instead of the wrist transforms arm agility.",
+          "Understand why *where* weight sits along an arm matters dramatically (rotational inertia grows with distance squared!), and why real robot designers mount heavy motors back at the shoulder with belts or cables instead of out at the wrist.",
         keyConcepts: [
-          "Center of mass & lever arms",
-          "Rotational inertia (mr²)",
-          "Actuator placement & proximal mass design",
+          "Balance point (center of mass) & leverage",
+          "Why distance-squared makes wrists feel heavy",
+          "Keeping heavy motors near the shoulder",
         ],
         linkedSandboxId: "inertia-arm-swing-lab",
         companionNotebook: {
@@ -889,10 +889,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-4/03_mass_com_inertia_tensors.ipynb",
           title: "03 · Mass Distribution, CoM & Rotational Inertia",
           summary:
-            "Compute composite center of mass and parallel-axis inertia tensors as motor mass slides from wrist to shoulder.",
+            "Calculate an arm's balance point and rotational inertia in Python as you slide motor weight from the wrist back toward the shoulder.",
           exercises: [
-            "Compare peak swing torque for wrist-mounted vs. cable-driven shoulder motors",
-            "Compute the 3×3 inertia tensor of a rectangular link + gripper payload",
+            "Compare peak shoulder motor effort for wrist-mounted motors vs. belt-driven shoulder motors",
+            "Compute the 3D rotational inertia matrix for a rectangular arm link holding a tool",
           ],
         },
       },
@@ -902,11 +902,11 @@ export const COURSES: CourseSpec[] = [
         slug: "rigid-body-equations-of-motion",
         title: "Rigid-Body Equations of Motion",
         summary:
-          "Breaking down the classic manipulator dynamics equation piece by piece: configuration-dependent mass matrix, centrifugal and Coriolis coupling, and gravity loading.",
+          "Read the famous robot dynamics equation without fear by breaking it into a plain three-part motor torque budget: effort to accelerate limb inertia, effort to counter fast-spin side forces, and effort to hold up against gravity.",
         keyConcepts: [
-          "M(q)q̈ + C(q,q̇)q̇ + g(q) = τ",
-          "Configuration-dependent inertia",
-          "Coriolis & centrifugal coupling",
+          "Torque budget: inertia + spin + gravity",
+          "Pose-dependent inertia (tucked vs. stretched)",
+          "Fast-spin coupling forces (centrifugal & Coriolis)",
         ],
         linkedSandboxId: "inertia-arm-swing-lab",
         companionNotebook: {
@@ -914,10 +914,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-4/04_rigid_body_equations_of_motion.ipynb",
           title: "04 · Manipulator Dynamics: M(q), C(q,q̇) & g(q)",
           summary:
-            "Evaluate each term of the 2-link manipulator equations of motion and visualize how shoulder inertia changes as the elbow bends.",
+            "Evaluate the inertia, spin, and gravity pieces of a 2-link arm in Python — just like a figure skater spinning faster when pulling their arms in.",
           exercises: [
-            "Plot shoulder effective inertia M₁₁(θ₂) from folded to straight-arm poses",
-            "Verify energy conservation during a zero-friction, zero-torque swing",
+            "Plot how much lighter the arm feels to spin at the shoulder when the elbow tucks in",
+            "Simulate an unpowered frictionless swing and check that kinetic + potential energy stays constant",
           ],
         },
       },
@@ -927,11 +927,11 @@ export const COURSES: CourseSpec[] = [
         slug: "feedforward-and-compliant-control",
         title: "Feedforward and Compliant Control",
         summary:
-          "Gravity compensation, computed torque control, and virtual spring-damper impedance control for safe, compliant interaction with surfaces and people.",
+          "Pre-compute gravity support so feedback doesn't have to fight sag alone, and make a robot hand behave like a gentle 3D spring-and-cushion (impedance control) so it can wipe a table or bump into a person safely.",
         keyConcepts: [
-          "Gravity compensation feedforward",
-          "Computed torque control",
-          "Virtual spring-damper impedance control",
+          "Pre-computing gravity support (feedforward)",
+          "Canceling known arm physics in code",
+          "Gentle spring-cushion touch (impedance control)",
         ],
         linkedSandboxId: "impedance-control-tester",
         companionNotebook: {
@@ -939,10 +939,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-4/05_feedforward_impedance_control.ipynb",
           title: "05 · Gravity Compensation & Impedance Control",
           summary:
-            "Combine feedforward gravity compensation with Cartesian virtual spring-damper impedance control against a stiff contact wall.",
+            "Combine pre-computed gravity support with a virtual 2D spring-and-damper at the gripper so the arm presses gently against a wall without slamming.",
           exercises: [
-            "Compute contact force vs. stiffness K when pressing into a wall",
-            "Tune damping B to eliminate bounce after wall impact",
+            "Measure steady wall-pushing force as you dial virtual spring stiffness K up and down",
+            "Tune virtual damping B so the hand settles smoothly onto a tabletop without bouncing",
           ],
         },
       },
@@ -956,7 +956,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 4,
         moduleNumber: 2,
         description:
-          "Tune Kp, Ki, and Kd on a gravity-loaded pendulum arm and click to poke it with live external disturbances.",
+          "Dial spring (Kp), memory (Ki), and shock-absorber (Kd) sliders on an arm fighting gravity, and poke it mid-flight to see how fast it recovers.",
         runtime: "marimo",
         implemented: true,
         notebookPath: "notebooks/course-4/02_pid_control_tuning.py",
@@ -979,7 +979,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 4,
         moduleNumber: 3,
         description:
-          "Slide a heavy motor mass from the wrist back toward the shoulder and compare peak actuator torque and swing speed.",
+          "Slide a heavy motor weight from the wrist back toward the shoulder in 3D physics to feel how dramatically rotational inertia and required motor force drop.",
         runtime: "mujoco-wasm",
         implemented: true,
         controls: [
@@ -1000,7 +1000,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 4,
         moduleNumber: 5,
         description:
-          "Push a compliant robot arm against virtual walls and compare stiff position control vs. tuned virtual spring-damper impedance.",
+          "Press a robot arm into virtual walls in MuJoCo physics and compare rigid position tracking against a soft, cushiony virtual spring-damper.",
         runtime: "mujoco-wasm",
         implemented: true,
         controls: [
@@ -1022,9 +1022,9 @@ export const COURSES: CourseSpec[] = [
     title: "Sensors, State Estimation & Localization (SLAM)",
     shortTitle: "Estimation & SLAM",
     coreFocus:
-      "Show how robots fuse noisy, drifting sensor readings over time to estimate their own state and map unfamiliar environments.",
+      "Learn how software blends noisy, drifting sensor readings into a trustworthy live estimate of where the robot is — even inside an unfamiliar building.",
     whyItMatters:
-      "Real sensors drop frames, drift, and blur; state estimation provides the reliable odometry, spatial grounding, and uncertainty awareness that real-world deployment demands.",
+      "In the real world, wheels slip on carpet, motion sensors drift within seconds, and cameras miss frames; probabilistic filtering and SLAM (mapping an unknown room while tracking where you are inside it) turn messy hardware numbers into reliable state.",
     accentHex: "#7c3aed",
     accentLabel: "Probability & SLAM",
     estimatedHours: "4 hrs",
@@ -1035,11 +1035,11 @@ export const COURSES: CourseSpec[] = [
         slug: "robot-sensors-and-noise-reality",
         title: "Robot Sensors and Noise Reality",
         summary:
-          "Proprioceptive encoders and IMUs vs. exteroceptive LiDAR, depth cameras, and optical flow; why integrating wheel clicks or IMU acceleration alone quickly drifts off course.",
+          "Compare proprioceptive vs. exteroceptive sensors (internal body sensors like wheel counters and motion chips vs. outward world sensors like laser scanners and depth cameras) and see why adding up wheel clicks alone quickly drifts off course.",
         keyConcepts: [
-          "Proprioceptive vs. exteroceptive sensors",
-          "Bias, white noise & double-integration drift",
-          "Dead reckoning failure modes",
+          "Internal body vs. outward world sensors",
+          "Random jitter, steady bias & runaway drift",
+          "Why blind step-counting (dead reckoning) drifts",
         ],
         linkedSandboxId: "dead-reckoning-drift",
         companionNotebook: {
@@ -1047,10 +1047,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-5/01_robot_sensors_noise_drift.ipynb",
           title: "01 · Wheel Odometry & IMU Dead-Reckoning Drift",
           summary:
-            "Simulate wheel radius mismatch, white noise, and IMU gyro bias to see how fast dead reckoning drifts away from ground truth.",
+            "Simulate tiny wheel-size mismatches and motion-sensor biases in Python to watch blind step-counting wander meters away from the robot's true path.",
           exercises: [
-            "Measure double-integration position error from a tiny 0.05 m/s² accelerometer bias",
-            "Inject a single 10-degree wheel slip event and watch downstream trajectory error",
+            "See how integrating a tiny 0.05 m/s² accelerometer offset twice makes position error snowball",
+            "Simulate a single 10-degree wheel slip on a turn and watch the rest of the path tilt",
           ],
         },
       },
@@ -1060,11 +1060,11 @@ export const COURSES: CourseSpec[] = [
         slug: "probabilistic-belief-and-bayes-filtering",
         title: "Probabilistic Belief and Bayes Filtering",
         summary:
-          "Representing robot position as a probability distribution instead of a single point; alternating motion prediction (growing uncertainty) with sensor measurement updates (shrinking uncertainty).",
+          "Track a robot's location as a probability bar chart instead of one overconfident guess — alternating a Predict step (moving blurs your certainty) with an Update step (spotting a landmark sharpens it).",
         keyConcepts: [
-          "Belief distributions over state",
-          "Predict step (motion uncertainty)",
-          "Update step (measurement Bayes rule)",
+          "Tracking location as a probability spread",
+          "Predict step: moving blurs certainty",
+          "Update step: landmarks sharpen certainty",
         ],
         linkedSandboxId: "ekf-sensor-fusion",
         companionNotebook: {
@@ -1072,10 +1072,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-5/02_probabilistic_belief_bayes_filter.ipynb",
           title: "02 · Discrete 1D & 2D Bayes Filter Belief Lab",
           summary:
-            "Implement a cyclic hallway histogram Bayes filter alternating motion shift/blur (Predict) with door-sensor likelihood updates.",
+            "Code a 20-line hallway probability filter in NumPy where driving forward blurs your location bars and passing doorways sharpens them back into focus.",
           exercises: [
-            "Run 10 predict-only steps without measurements and watch entropy grow",
-            "Track how many door sightings are needed to resolve hallway symmetry",
+            "Drive 10 steps with your eyes closed (Predict only) and watch the probability bars flatten out",
+            "Count how many doorway sightings break the tie between two look-alike hallway sections",
           ],
         },
       },
@@ -1085,11 +1085,11 @@ export const COURSES: CourseSpec[] = [
         slug: "kalman-and-extended-kalman-filters",
         title: "Kalman and Extended Kalman Filters (EKF)",
         summary:
-          "Fusing Gaussian estimates from wheel odometry, IMUs, and external landmarks; linearizing curved robot motion models step by step.",
+          "Blend drifting wheel estimates with noisy landmark sightings using bell-curve math, watching the robot's 2σ covariance ellipse (its 95% uncertainty bubble) puff out while driving blind and snap tight whenever a beacon comes into view.",
         keyConcepts: [
-          "Gaussian covariance ellipses",
-          "Kalman gain & sensor weighting",
-          "Nonlinear motion linearization (EKF)",
+          "95% uncertainty bubbles (2σ ellipses)",
+          "Weighing sensor trust with Kalman gain",
+          "Handling curved turns with the Extended KF",
         ],
         linkedSandboxId: "ekf-sensor-fusion",
         companionNotebook: {
@@ -1097,10 +1097,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-5/03_kalman_and_ekf_fusion.ipynb",
           title: "03 · Extended Kalman Filter (EKF) Sensor Fusion Lab",
           summary:
-            "Code the EKF Predict/Update loop with motion and measurement Jacobians and plot 2σ covariance ellipses around landmark beacons.",
+            "Implement the Extended Kalman Filter Predict/Update loop in Python and draw the 95% uncertainty bubble (2σ covariance ellipse) along a curved robot path.",
           exercises: [
-            "Simulate a 10-step GPS/beacon blackout and watch covariance grow then snap back",
-            "Compare numerical finite-difference Jacobians against analytical ones",
+            "Turn off landmark beacons for 10 steps to watch the 95% uncertainty bubble swell, then snap tight",
+            "Check your derivative matrices against simple finite-difference nudges in NumPy",
           ],
         },
       },
@@ -1110,11 +1110,11 @@ export const COURSES: CourseSpec[] = [
         slug: "particle-filters-and-global-localization",
         title: "Particle Filters and Global Localization",
         summary:
-          "Tracking multimodal beliefs with weighted particles to solve the kidnapped robot problem in symmetric hallways.",
+          "Scatter hundreds of simulated 'guess dots' (particles) across a floorplan so a robot woken up in an unknown room can keep multiple hypotheses alive until turns and doorways reveal which hallway is real.",
         keyConcepts: [
-          "Monte Carlo Localization (MCL)",
-          "Importance weighting & resampling",
-          "Solving the kidnapped robot problem",
+          "Cloud of weighted guess dots (particles)",
+          "Survival-of-the-fittest particle resampling",
+          "Waking up anywhere (kidnapped robot problem)",
         ],
         linkedSandboxId: "particle-filter-maze",
         companionNotebook: {
@@ -1122,10 +1122,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-5/04_particle_filters_localization.ipynb",
           title: "04 · Particle Filter & Kidnapped Robot Lab",
           summary:
-            "Build a Monte Carlo Localization particle filter with low-variance resampling and random particle injection for global localization.",
+            "Build a particle filter in Python that scores hundreds of candidate poses against laser range scans and recovers even if you teleport the robot mid-run.",
           exercises: [
-            "Test particle starvation when random injection is turned off after kidnapping",
-            "Compare convergence speed with N=30 vs. N=200 particles",
+            "Teleport the robot without adding fresh random scout particles and see how an overconfident cloud gets stuck",
+            "Compare how reliably 30 vs. 200 particles lock onto the true room",
           ],
         },
       },
@@ -1135,21 +1135,21 @@ export const COURSES: CourseSpec[] = [
         slug: "simultaneous-localization-and-mapping",
         title: "Simultaneous Localization and Mapping (SLAM)",
         summary:
-          "Solving the chicken-and-egg loop of mapping a room while localizing inside it; loop closure detection and pose graph relaxation.",
+          "Unpack SLAM — mapping an unknown room while tracking where you are inside it — and see how recognizing a corner you visited five minutes ago ('loop closure') pulls a whole drifted map back into alignment like a network of springs.",
         keyConcepts: [
-          "Joint pose & landmark estimation",
-          "Loop closure detection",
-          "Pose graph optimization",
+          "Mapping & tracking yourself at the same time",
+          "Recognizing familiar places (loop closure)",
+          "Spring-network map cleanup (pose graphs)",
         ],
         companionNotebook: {
           pyPath: "notebooks/course-5/05_slam_pose_graph_loop_closure.py",
           ipynbPath: "notebooks/colab/course-5/05_slam_pose_graph_loop_closure.ipynb",
           title: "05 · Pose Graph SLAM & Loop Closure Relaxation",
           summary:
-            "Build a 2D pose graph from drifting odometry constraints, add a loop-closure edge, and relax the entire trajectory via Gauss-Newton.",
+            "Record a drifting square hallway tour as a graph of poses in Python, add one loop-closure link back to the start, and watch optimization snap the whole map straight.",
           exercises: [
-            "Observe what happens when a single false-positive loop closure is added",
-            "Inspect how uncertainty shrinks along the middle of the loop after closure",
+            "Wire up one mistaken loop-closure match between two look-alike corners and see how it warps the map",
+            "Plot how recognizing the start corner shrinks position error all the way back through the middle of the tour",
           ],
         },
       },
@@ -1163,7 +1163,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 5,
         moduleNumber: 1,
         description:
-          "Dial in small wheel-slip and IMU gyro biases and watch estimated trajectory diverge dramatically from ground truth.",
+          "Add tiny wheel-slip and motion-chip biases to see how fast blind step-counting wanders away from the robot's real path.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -1184,7 +1184,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 5,
         moduleNumber: 3,
         description:
-          "Watch the 2σ covariance ellipse stretch during wheel odometry prediction and snap back into focus whenever a landmark beacon is observed.",
+          "Watch the robot's 95% uncertainty bubble (2σ covariance ellipse) grow while driving on wheel counts alone and snap tight whenever it spots a landmark beacon.",
         runtime: "marimo",
         implemented: true,
         notebookPath: "notebooks/course-5/03_kalman_and_ekf_fusion.py",
@@ -1206,7 +1206,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 5,
         moduleNumber: 4,
         description:
-          "Drop a robot into a symmetric floorplan with a 2D LiDAR scan and watch hundreds of particles converge from uniform uncertainty to the true hallway.",
+          "Drop a robot into a look-alike floorplan with simulated laser scans and watch hundreds of guess dots converge onto its true hallway.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -1228,9 +1228,9 @@ export const COURSES: CourseSpec[] = [
     title: "Modern Robot Learning & Embodied AI",
     shortTitle: "Robot Learning & AI",
     coreFocus:
-      "Tie together frames, robot models, planning, control, and state estimation inside modern data-driven robotics, physics simulation, and multimodal foundation models.",
+      "Connect everything from Courses 1–5 to modern AI robotics: learning from human demonstrations, trial-and-error reinforcement learning in fast parallel simulators, and Vision-Language-Action (VLA) models.",
     whyItMatters:
-      "Gives learners a clear architectural picture of how learned policies and classical robotics modules fit together in contemporary research and production stacks.",
+      "Today's best robot systems aren't pure neural networks or pure 1990s math — they pair AI models that understand messy cameras and language with the exact coordinate frames, safety limits, and fast spring-damper controllers you built in Courses 1–5.",
     accentHex: "#0891b2",
     accentLabel: "Policies & VLA",
     estimatedHours: "4–5 hrs",
@@ -1241,21 +1241,21 @@ export const COURSES: CourseSpec[] = [
         slug: "modular-pipelines-vs-end-to-end-learning",
         title: "Modular Pipelines vs. End-to-End Learning",
         summary:
-          "Comparing classical sense-plan-act pipelines against learned policies, and why hybrid hierarchical stacks dominate real hardware deployments.",
+          "Compare classic step-by-step Sense–Plan–Act code against end-to-end neural policies, and see why real-world robots almost always combine a 20–50 Hz AI brain with a fast 500–1,000 Hz classical safety and control loop underneath.",
         keyConcepts: [
-          "Sense–Plan–Act vs. end-to-end policies",
-          "Hybrid hierarchical control stacks",
-          "Where classical guarantees still win",
+          "Classic Sense–Plan–Act vs. neural policies",
+          "Two-speed stacks: 30 Hz AI + 1,000 Hz controller",
+          "Wrapping learned models in hard safety limits",
         ],
         companionNotebook: {
           pyPath: "notebooks/course-6/01_modular_vs_end_to_end_learning.py",
           ipynbPath: "notebooks/colab/course-6/01_modular_vs_end_to_end_learning.ipynb",
           title: "01 · Modular Pipelines vs. Hybrid Hierarchical Policies",
           summary:
-            "Compare a classical sense-plan-act controller against a learned policy outputting targets into a fast 500 Hz PD/safety filter.",
+            "Simulate a noisy 10–30 Hz neural policy sending targets into a crisp 500 Hz spring-damper loop with workspace safety clamps.",
           exercises: [
-            "Wrap a noisy learned trajectory in a velocity/workspace safety clamp",
-            "Compare tracking jitter at 10 Hz policy rate with vs. without a 500 Hz inner loop",
+            "Add a workspace boundary clamp that catches wild AI target predictions before they hit the table",
+            "Compare arm smoothness when a 10 Hz policy drives motors directly vs. through a 500 Hz inner controller",
           ],
         },
       },
@@ -1265,11 +1265,11 @@ export const COURSES: CourseSpec[] = [
         slug: "physics-simulation-for-robot-learning",
         title: "Physics Simulation for Robot Learning",
         summary:
-          "Setting up vectorized contact simulations, designing clean observation vectors, and understanding how action space selection ties back to Course 1 frames and Course 4 controllers.",
+          "Step thousands of simulated robots in parallel on a GPU/CPU array, pick clean state inputs (observations), and see how choosing joint angles vs. wrist-relative nudges (deltas) makes or breaks AI generalization.",
         keyConcepts: [
-          "Vectorized parallel rollouts",
-          "Observation space design",
-          "Action space selection (joint vs. EEF deltas)",
+          "Stepping 1,000+ simulated robots in parallel",
+          "Choosing clean state inputs (observations)",
+          "Action spaces: joint angles vs. hand nudges",
         ],
         linkedSandboxId: "action-space-arena",
         companionNotebook: {
@@ -1277,10 +1277,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-6/02_physics_sim_action_spaces.ipynb",
           title: "02 · Vectorized Rollouts & Action Space Selection",
           summary:
-            "Step hundreds of parallel reaching environments in NumPy and compare Joint Space, Base EEF Delta, and Wrist-Frame action spaces.",
+            "Run hundreds of parallel arm environments at once in vectorized NumPy and test how Joint, Base-Delta, and Wrist-Delta action spaces handle a shifted table.",
           exercises: [
-            "Benchmark vectorized NumPy rollouts across 512 parallel environments",
-            "Shift the goal table by 25 cm and compare wrist-relative vs. base-frame error",
+            "Time a batched NumPy step across 512 robots vs. a plain Python for-loop",
+            "Slide the table 25 cm sideways and compare success rates for base-frame vs. wrist-camera nudges",
           ],
         },
       },
@@ -1290,21 +1290,21 @@ export const COURSES: CourseSpec[] = [
         slug: "imitation-learning-and-behavior-cloning",
         title: "Imitation Learning and Behavior Cloning",
         summary:
-          "Collecting human teleoperation trajectories, diagnosing compounding covariate shift, and stabilizing rollouts with action chunking and diffusion policies.",
+          "Train a policy by imitating human teleoperation demos, diagnose covariate shift (drifting into unfamiliar states where tiny errors snowball), and fix shaky or indecisive motions with action chunking and diffusion policies.",
         keyConcepts: [
-          "Teleoperation datasets & covariate shift",
-          "Action chunking (ACT)",
-          "Multimodal diffusion policies",
+          "Human demos & drifting into unfamiliar states",
+          "Predicting smooth multi-step action chunks",
+          "Handling 'go left OR right' with diffusion",
         ],
         companionNotebook: {
           pyPath: "notebooks/course-6/03_imitation_learning_behavior_cloning.py",
           ipynbPath: "notebooks/colab/course-6/03_imitation_learning_behavior_cloning.ipynb",
           title: "03 · Behavior Cloning, Covariate Shift & Action Chunking",
           summary:
-            "Demonstrate compounding drift on single-step imitation and fix multimodal averaging & jitter with action chunking.",
+            "Watch naive single-step imitation drift off track or drive straight into an obstacle by averaging 'go left' and 'go right' demos, then fix it with multi-step action chunks.",
           exercises: [
-            "Compare MSE mode-averaging when demonstrations go both left and right around a post",
-            "Test chunk sizes K=1 vs. K=8 under small observation perturbations",
+            "Show why standard mean-squared-error training averages left and right paths straight into a post",
+            "Compare 1-step predictions vs. 8-step action chunks when sensor readings have slight jitter",
           ],
         },
       },
@@ -1314,11 +1314,11 @@ export const COURSES: CourseSpec[] = [
         slug: "reinforcement-learning-locomotion-manipulation",
         title: "Reinforcement Learning for Locomotion and Manipulation",
         summary:
-          "Formulating dense vs. sparse rewards, smoothing action penalties, training policies with PPO across thousands of parallel environments, and staging curricula.",
+          "Design score functions (rewards) that guide behavior without sneaky shortcuts, penalize jerky motor commands, and train policies via PPO — trial-and-error reinforcement learning across thousands of simulated robots.",
         keyConcepts: [
-          "Dense vs. sparse reward shaping",
-          "Action-rate smoothness penalties",
-          "PPO & curriculum staging",
+          "Step-by-step hints vs. goal-only rewards",
+          "Penalizing jerky commands & reward loopholes",
+          "Trial-and-error RL (PPO) & easy-to-hard stages",
         ],
         linkedSandboxId: "reward-shaping-lab",
         companionNotebook: {
@@ -1326,10 +1326,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-6/04_reinforcement_learning_reward_shaping.ipynb",
           title: "04 · Reward Shaping & Smoothness Penalties Lab",
           summary:
-            "Visualize 2D reward landscapes and see how tuning distance, sparse bonus, and action-rate penalties triggers or prevents reward hacking.",
+            "Explore 2D reward landscapes in Python to see how tweaking distance hints, goal bonuses, and energy penalties either guides smooth reaching or triggers funny reward loopholes.",
           exercises: [
-            "Increase the energy penalty until the policy prefers standing still over reaching",
-            "Add an action-rate smoothness term to damp oscillatory banging",
+            "Crank the energy-saving penalty until the robot decides doing nothing scores higher than reaching the goal",
+            "Add a smoothness penalty on frame-to-frame command jumps to stop motor chatter",
           ],
         },
       },
@@ -1339,11 +1339,11 @@ export const COURSES: CourseSpec[] = [
         slug: "sim-to-real-transfer-and-vla-systems",
         title: "Sim-to-Real Transfer and Vision-Language-Action (VLA) Systems",
         summary:
-          "Domain randomization over friction, mass, and latency; hierarchical VLA meta-controllers that fuse vision and language to route commands into low-level motor skills.",
+          "Bridge the gap between clean simulators and messy real hardware by randomizing friction, weight, and delay during training, and see how VLA (Vision-Language-Action models) turn camera images and plain-English prompts into physical robot motions.",
         keyConcepts: [
-          "Domain randomization (friction, mass, latency)",
-          "Sim-to-real reality gap",
-          "Hierarchical VLA meta-controllers",
+          "Training across randomized friction, mass & lag",
+          "Closing the simulator-to-real-world gap",
+          "Vision-Language-Action (VLA) models",
         ],
         linkedSandboxId: "sim-to-real-mismatch",
         companionNotebook: {
@@ -1351,10 +1351,10 @@ export const COURSES: CourseSpec[] = [
           ipynbPath: "notebooks/colab/course-6/05_sim_to_real_and_vla_systems.ipynb",
           title: "05 · Domain Randomization & Sim-to-Real Robustness",
           summary:
-            "Compare nominal vs. domain-randomized policies across perturbed friction, payload mass, and control latency, plus a hierarchical VLA skill router.",
+            "Test a single-setting policy against a randomized policy when floor grip, payload weight, and motor delay shift unexpectedly, then wire up a simple VLA task router.",
           exercises: [
-            "Inject 40 ms actuator latency and measure phase lag overshoot",
-            "Extend the VLA command parser to route a multi-step pick-then-place sequence",
+            "Add 40 ms of communication lag and watch an unrandomized controller overshoot and wobble",
+            "Extend the language-to-skill router to chain a 'pick up the red mug and set it on the coaster' command",
           ],
         },
       },
@@ -1368,7 +1368,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 6,
         moduleNumber: 2,
         description:
-          "Send identical policy deltas in Joint Space, Base Frame, and Wrist Frame to see how frame selection changes generalization and smoothness.",
+          "Feed the same small AI nudges into Joint Space, Base Frame, and Wrist-Camera Frame to see how coordinate frame choice shapes smoothness and table-shift resilience.",
         runtime: "native-canvas",
         implemented: true,
         controls: [
@@ -1389,7 +1389,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 6,
         moduleNumber: 4,
         description:
-          "Adjust task, smoothness, and energy reward weights in a reactive marimo notebook to see how unintended reward hacking emerges.",
+          "Slide distance, smoothness, and energy-penalty weights in an interactive Python notebook to see when an RL agent learns cleanly vs. exploits a reward loophole.",
         runtime: "marimo",
         implemented: true,
         notebookPath: "notebooks/course-6/04_reinforcement_learning_reward_shaping.py",
@@ -1411,7 +1411,7 @@ export const COURSES: CourseSpec[] = [
         courseNumber: 6,
         moduleNumber: 5,
         description:
-          "Perturb floor friction, payload mass, and actuator latency at test time and compare a nominal policy against a domain-randomized policy.",
+          "Change floor slipperiness, payload weight, and motor lag on the fly in MuJoCo physics to compare a brittle policy against one trained with randomized physics.",
         runtime: "mujoco-wasm",
         implemented: true,
         controls: [

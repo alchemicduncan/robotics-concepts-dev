@@ -27,7 +27,13 @@ def _(mo):
     mo.md(r"""
     # Module 2.4: Differential Kinematics and Jacobians
 
-    The Jacobian matrix `J(q)` translates joint speeds `q̇` into end-effector velocity `v = J(q) q̇`. Looking at the singular values of `J(q)` draws the **velocity manipulability ellipse** — and reveals why trying to invert `J` directly near a stretched-out singularity causes motor speeds to explode.
+    The **Jacobian matrix** `J(q)` translates joint angular speeds `q̇` (`[q̇₁, q̇₂]`) into end-effector linear velocity `v = J(q) @ q̇` (`[vx, vy]`). Factoring `J(q)` with **SVD** (*Singular Value Decomposition*) draws the **velocity manipulability ellipse** — and shows why **DLS** (*Damped Least Squares*) prevents motor speeds from exploding near stretched-out singularities.
+
+    ### Python & NumPy Decoder
+    - **`U, S, _ = np.linalg.svd(J)` (*Singular Value Decomposition*):** Factors any matrix into `rotation × stretch × rotation`. Here `S = [σ_max, σ_min]` gives the **longest and shortest radii of the hand's speed oval** when joint speeds have unit norm `||q̇|| = 1`, and column 0 of `U` (`U[:, 0]`) points along the oval's longest axis!
+    - **`np.linalg.solve(A, b)`:** Solves `A @ x = b` directly (`x = A⁻¹ b`) without explicitly inverting `A`.
+    - **Why DLS adds `+ (lam**2) * np.eye(2)`:** When the elbow stretches straight (`θ₂ → 0°`), `σ_min → 0` and `J` loses rank (a singularity). Raw `solve(J, v)` divides by `~0` and demands infinite motor speed! Adding `λ² I` (`(lam**2) * np.eye(2)`) nudges the diagonal above zero so `σ / (σ² + λ²)` stays bounded and smooth.
+    - **`np.column_stack([col0, col1])`:** Stacks two 2D derivative vectors as the two columns of a numerical `2×2` Jacobian.
     """)
     return
 
@@ -42,7 +48,7 @@ def _(np):
         return elbow, tip
 
     def jacobian_2link(t1_deg, t2_deg, l1=0.95, l2=0.78):
-        """Exact 2x2 planar velocity Jacobian J(q)."""
+        """Exact 2x2 planar velocity Jacobian J(q) = [[dx/dq1, dx/dq2], [dy/dq1, dy/dq2]]."""
         r1 = np.deg2rad(t1_deg)
         r12 = np.deg2rad(t1_deg + t2_deg)
         return np.array([
@@ -51,17 +57,21 @@ def _(np):
         ])
 
     def manipulability_ellipse(J):
-        """Compute singular values and principal axis angle from J @ J.T."""
+        """Compute major/minor speed oval radii (S[0], S[1]) and tilt angle via SVD."""
+        # S[0] = sigma_max (fastest hand direction), S[1] = sigma_min (slowest/stiffest direction)
         U, S, _ = np.linalg.svd(J)
+        # U[:, 0] is the unit vector of the major axis; arctan2(y, x) extracts its room angle
         angle_rad = np.arctan2(U[1, 0], U[0, 0])
         return S[0], S[1], angle_rad
 
     def solve_joint_velocities(J, v_des, lam=0.12):
         """Compare un-damped J^-1 v against Damped Least Squares (DLS)."""
         try:
+            # Raw inverse: divides by sigma_min -> explodes to infinity when arm is straight!
             qdot_raw = np.linalg.solve(J, v_des)
         except np.linalg.LinAlgError:
             qdot_raw = np.array([np.inf, np.inf])
+        # DLS: +(lam**2)*np.eye(2) adds lambda^2 to the diagonal so we never divide by ~0!
         qdot_dls = J.T @ np.linalg.solve(J @ J.T + (lam**2) * np.eye(2), v_des)
         return qdot_raw, qdot_dls
 
@@ -142,8 +152,14 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Finite-difference check:** Perturb `t1_deg` and `t2_deg` by `eps = 1e-5` rad in `fk_2link` and verify that `(tip_plus - tip_minus) / (2 * eps)` matches `jacobian_2link` to 8+ decimal places.
-    2. **Peak manipulability angle:** Sweep `t2_deg` from `5°` to `175°` and plot the manipulability index `w = σ_max * σ_min` — at what elbow angle does the arm have maximum agility?
+    1. **Finite-difference check:** Perturb `t1_deg` and `t2_deg` by `eps = 1e-4` deg in `fk_2link` and verify that `(tip_plus - tip_minus) / (2 * eps_rad)` matches `jacobian_2link` to 8+ decimal places.
+    2. **Peak manipulability angle:** Sweep `t2_deg` from `1°` to `179°` in 1° steps and find the exact elbow angle where Yoshikawa's manipulability index `w = σ_max * σ_min` (`|det(J)| = l1 * l2 * |sin(θ₂)|`) peaks!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    For a 2-link arm, the ellipse area `σ_max * σ_min` equals `abs(np.linalg.det(J)) = l1 * l2 * abs(np.sin(np.deg2rad(t2_deg)))`. Use `np.argmax(_areas)` on a finer grid (like `181` points) to see it land right at `90.0°`!
+    </details>
     """)
     return
 
@@ -151,6 +167,7 @@ def _(mo):
 @app.cell
 def _(fk_2link, jacobian_2link, manipulability_ellipse, np):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked finite-difference derivative check ---
     _eps_deg = 1e-4
     _eps_rad = np.deg2rad(_eps_deg)
     _t1, _t2 = 30.0, 60.0
@@ -161,12 +178,21 @@ def _(fk_2link, jacobian_2link, manipulability_ellipse, np):
 
     _J_num = np.column_stack([(_p1_plus - _p1_minus) / (2 * _eps_rad), (_p2_plus - _p2_minus) / (2 * _eps_rad)])
     _J_ana = jacobian_2link(_t1, _t2)
-    print("Max |J_analytic - J_numeric| =", np.max(np.abs(_J_ana - _J_num)))
+    _jac_diff = float(np.max(np.abs(_J_ana - _J_num)))
+    assert _jac_diff < 1e-8
+    print("[Ex 1] Max |J_analytic - J_numeric| =", _jac_diff)
 
-    _angles = np.linspace(5, 175, 35)
-    _areas = [manipulability_ellipse(jacobian_2link(30.0, _a))[0] * manipulability_ellipse(jacobian_2link(30.0, _a))[1] for _a in _angles]
-    _best_ang = _angles[int(np.argmax(_areas))]
-    print(f"Peak manipulability area at elbow angle θ₂ ≈ {_best_ang:.1f}°")
+    # --- Exercise 2: Peak manipulability sweep ---
+    _angles = np.linspace(1.0, 179.0, 179)
+    _areas = [
+        manipulability_ellipse(jacobian_2link(30.0, _a))[0]
+        * manipulability_ellipse(jacobian_2link(30.0, _a))[1]
+        for _a in _angles
+    ]
+    _best_idx = int(np.argmax(_areas))
+    _best_ang = float(_angles[_best_idx])
+    assert np.isclose(_best_ang, 90.0)
+    print(f"[Ex 2] Peak manipulability w = {max(_areas):.4f} at elbow angle θ₂ = {_best_ang:.1f}° (l1*l2 = {0.95*0.78:.4f})")
     return
 
 

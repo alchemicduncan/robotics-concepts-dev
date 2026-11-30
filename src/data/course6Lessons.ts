@@ -1,287 +1,377 @@
-import type { LessonContent } from "./course1Lessons";
+import type { LessonContent } from "./lessonTypes";
 
 export const COURSE_6_LESSONS: Record<string, LessonContent> = {
   "c6-m1": {
     moduleId: "c6-m1",
-    readTime: "7 min read",
+    readTime: "8 min read",
     intro:
-      "When you watch a video of a robot folding laundry or hopping over rubble, it's tempting to assume one giant neural network is running the whole show from camera pixels straight down to motor currents. In practice, real robot hardware almost never works like that — it looks much more like a team where learned models and classical controllers each handle what they do best.",
+      "When you watch a video of a robot folding laundry or stepping across rubble, it is tempting to assume one giant neural network is running the entire machine from raw camera pixels down to motor currents. In practice, real robot stacks almost never look like that — they pair a learned **policy** (in robot learning, a policy is simply the decision function `policy(observation) -> action`, usually a neural network) with the exact classical kinematics and controllers you built in Courses 1–5.",
     sectionsBeforeSandbox: [
       {
-        heading: "The classic Sense–Plan–Act pipeline (and where it breaks)",
+        heading: "Typed microservices vs. monoliths: why `BoxPose3D` breaks on laundry",
         paragraphs: [
-          "For decades, robotics teams split the problem into neat boxes: a perception module detects objects and estimates poses, a planner searches for a collision-free path through space, and a low-level controller tracks that path at hundreds of hertz. That modular split is wonderful when everything is rigid and known — you can inspect every stage, prove stability bounds, and swap out a camera without retraining your arm controller.",
-          "The trouble starts when objects get squishy, shiny, or cluttered. Try writing a geometric pose estimator for a crumpled t-shirt or a pile of cables. Even a tiny mistake in perception cascades downstream: the planner trusts a bad object pose, builds a pristine trajectory into empty air, and the controller dutifully misses the grasp by three centimeters.",
+          "For decades, robotics teams organized code just like **strictly typed microservices** in a classical **Sense–Plan–Act** pipeline: Perception detects objects and emits a clean JSON struct like `BoxPose3D { x, y, z, yaw }`, Planning computes a collision-free path, and Control tracks it. When parts are rigid boxes on a bright conveyor belt, that separation is wonderful — you can unit-test every stage independently.",
+          "Now drop a crumpled towel, a transparent plastic bag, or a pile of tangled USB cables onto the table. What is the single `BoxPose3D` of a crumpled towel? The strict interface breaks down immediately: if Perception misjudges a shiny mug rim by `3 cm`, Planning dutifully plots a mathematically optimal path into empty air.",
         ],
       },
       {
-        heading: "End-to-end learning vs. hybrid stacks",
+        heading: "Why real robots settle on a two-speed hybrid stack",
         paragraphs: [
-          "End-to-end learning flips the script by training a policy that maps sensor observations directly to actions. Because gradients flow from task success all the way back to perception, the network learns to focus only on the visual cues that actually matter for moving — say, the rim of a mug rather than its exact 3D CAD mesh.",
-          "Still, going 100% end-to-end down to raw motor torques throws away decades of reliable engineering. You don't want a neural network re-discovering joint limits or fighting gravity compensation from scratch on expensive hardware. That's why modern deployments settle on hybrid hierarchical stacks:",
+          "**End-to-end learning** swings toward a single monolith: train a policy from camera images straight to actions so perception learns to notice whatever visual features actually help grasp the towel. Yet going `100%` end-to-end all the way to raw `1,000 Hz` motor currents throws away decades of rock-solid physics engineering — nobody wants a neural network learning joint limits by snapping an aluminum wrist.",
+          "Modern production robots combine the best of both worlds in a **hybrid API stack**: an AI policy handles messy visual judgment at `20–50 Hz`, while a deterministic `1,000 Hz` classical controller handles inverse kinematics, clamping, and spring-damper safety underneath:",
         ],
-        bullets: [
-          "Top layer (1–15 Hz): a learned policy or Vision-Language model reads images and instructions, deciding what to do next or outputting short trajectory chunks.",
-          "Middle layer (20–100 Hz): inverse kinematics (Course 1) or operational-space control translates Cartesian commands into safe, singularity-aware joint targets.",
-          "Bottom layer (500–1000 Hz): classical PD loops, torque limits, and collision guards keep motors smooth and stop the arm before it bends a wrist into the table.",
-        ],
+        codeSnippet: {
+          language: "typescript",
+          caption: "Hybrid two-speed stack: 20 Hz neural policy feeding a 1,000 Hz classical safety loop",
+          code: `// Outer AI loop (20 Hz): messy camera pixels -> small hand nudge
+const deltaX = clampWorkspace(policy.predict(cameraRgb, q));
+const qTarget = clampJointLimits(solveIK(fk(q).add(deltaX)));
+
+// Inner classical loop (1,000 Hz): Course 4 PD + gravity compensation
+const torque = add(gravityTorque(q), pdStep(qTarget, q, qVel));`,
+        },
       },
     ],
     sandboxPrompt:
-      "Module 6.1 sets up the architectural map before we dive into code. As you read the scenario below, compare how a Sense–Plan–Act stack, a pure end-to-end policy, and a hybrid hierarchy respond when lighting changes or a motor hits a joint limit.",
+      "Compare the three architectures in the failure-mode walkthrough below — specifically when **room lighting suddenly dims** or **an arm nears a hard joint limit** — then open `01_modular_vs_end_to_end_learning.py` to test perception noise and safety clamps in code.",
     sectionsAfterSandbox: [
       {
-        heading: "Where classical guarantees still earn their keep",
+        heading: "Side-by-side: dimmed lights and hard joint limits",
         paragraphs: [
-          "Think about driving a car with modern driver assistance. You want smart perception to spot a cyclist in dusk lighting, but you also want an ordinary, deterministic anti-lock braking loop running underneath so the wheels don't lock up on wet asphalt. Nobody wants the ABS pump to hallucinate.",
-          "In robot arms and legged machines, classical kinematics, state estimation filters, and low-level impedance controllers act like that safety floor. They make the learning problem vastly easier because the policy only has to steer a well-behaved, damped machine rather than wrestling raw electrical currents.",
+          "To see why almost every serious robotics lab lands on the hybrid middle ground, walk through what happens to all three architectures under two everyday lab surprises — **room lighting suddenly dimming** at dusk, and the **elbow nearing a hard mechanical joint limit**:",
+        ],
+        bullets: [
+          "**Classical Sense–Plan–Act:** Under dimmed lighting, the rigid `BoxPose3D` detector loses an edge and outputs a stale or `4 cm`-off coordinate, so the planner confidently grasps thin air. Near a **hard joint limit**, however, its analytical IK and trajectory limits stop cleanly with zero drama.",
+          "**Pure raw-torque end-to-end network:** Trained across varied lighting, its visual layers often shrug off dimmed lights and still spot the mug's silhouette — yet near a **hard joint limit**, an unguarded torque network can command full motor current straight into the mechanical stop if that corner of state space was sparse in training.",
+          "**Hybrid hierarchical stack** (`20 Hz` policy + `1,000 Hz` IK/PD): Visual features adapt smoothly when **lighting dims**, while the deterministic kinematic clamp and `1,000 Hz` Course 4 controller refuse to cross the **hard joint limit** no matter what the neural network asks for.",
         ],
       },
     ],
     mathTakeaway: {
-      title: "Hybrid policy-to-controller decomposition",
+      title: "Two-rate hybrid policy-to-controller composition",
       formula: "u_motor = PD_1kHz( q_ref = IK( x_eef + Δx_policy(obs_20Hz) ), q, q̇ )",
       explanation:
-        "The learned policy predicts compact, high-level corrections at 10–50 Hz, while deterministic kinematics and high-rate PD loops enforce smoothness and safety.",
+        "The neural policy runs at camera frame rates (20 Hz) to output safe, compact Cartesian nudges Δx, while deterministic IK and a 1,000 Hz PD loop guard hardware limits.",
+      symbolTable: [
+        { symbol: "obs_20Hz", meaning: "Camera images + current joint state sampled at `20 Hz`" },
+        { symbol: "Δx_policy(...)", meaning: "Small 3D gripper nudge predicted by the learned neural policy" },
+        { symbol: "x_eef", meaning: "Current 3D end-effector (gripper) pose from forward kinematics" },
+        { symbol: "q_ref", meaning: "Joint-limit-checked reference angles solved by Inverse Kinematics (`IK`)" },
+        { symbol: "u_motor", meaning: "Final `1,000 Hz` motor torque command after Course 4 PD damping" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "Your lab builds a bin-picking robot using a learned vision policy. Why do most teams still keep a classical IK solver and 1 kHz joint PD loop underneath the policy instead of outputting raw motor voltages directly from the neural network?",
+        "Your team trains a vision policy for bin picking. Why keep a classical IK solver and `1,000 Hz` joint PD loop underneath the policy instead of letting the neural network output raw motor voltages directly?",
       options: [
         "Neural networks cannot output floating-point numbers fast enough for voltages",
-        "Classical kinematics and high-rate PD loops handle joint limits, gravity compensation, and smooth tracking, making the policy easier to train and safer on hardware",
-        "Raw motor voltages are only used on mobile robots, never on robot arms",
+        "Classical kinematics and high-rate PD loops enforce joint limits, cancel gravity, and damp motion, making learning much easier and hardware much safer",
+        "Raw motor voltages only work on wheeled robots, never on arms",
       ],
       correctIndex: 1,
       explanation:
-        "Separating high-level visual decision making from low-level safety, kinematics, and high-frequency damping shrinks the learning search space and protects the hardware.",
+        "Letting deterministic math handle joint limits, gravity, and `1,000 Hz` damping keeps the robot safe and shrinks what the neural network has to learn down to clean task-level nudges.",
     },
     modernRoboticsNote:
-      "In the companion notebook for 6.1, you'll simulate a tabletop reach with perception noise and compare how cascading errors hurt a rigid modular pipeline while a closed-loop hybrid controller recovers gracefully.",
+      "In the companion notebook (`01_modular_vs_end_to_end_learning.py`), you'll inject camera pose jitter and test how a workspace safety clamp + `500 Hz` PD loop keeps even a noisy `20 Hz` policy smooth.",
   },
 
   "c6-m2": {
     moduleId: "c6-m2",
     readTime: "8 min read",
     intro:
-      "Training a robot policy directly on physical hardware is slow and nerve-wracking — a single bad exploration step can snap a 3D-printed finger or trip a breaker. Fast physics simulators let us trade wall-clock waiting for parallel compute, running thousands of robots at once before touching a single real screw.",
+      "Training a policy from scratch on one physical robot arm feels like watching paint dry while holding a fire extinguisher — one wild exploration command can snap a 3D-printed finger. Fast physics simulators flip that bottleneck on its head, letting you step thousands of virtual robots in parallel before risking a single real bolt.",
     sectionsBeforeSandbox: [
       {
-        heading: "Vectorized contact simulation on GPUs",
+        heading: "Vectorized physics: batched GPU arrays instead of `for` loops",
         paragraphs: [
-          "If you've ever watched one robot fail a grasp fifty times in a row, you know how painful single-threaded data collection feels. Modern simulators like MuJoCo MJX and Isaac Lab solve this by vectorizing physics: instead of stepping one robot on one CPU core, they pack 4,096 copies of the environment into GPU arrays and step all of them in lockstep.",
-          "At 50,000+ simulated frames per second, an afternoon of real-world practice turns into years of robotic trial and error before your coffee gets cold. The catch is that simulation only helps if you design clean observations and pick the right action space.",
+          "Stepping one simulated robot inside a Python `for` loop on one CPU core barely runs faster than real life. Modern GPU simulators like **MuJoCo MJX** and **Isaac Lab** use **vectorized physics**: just like replacing a slow Python loop over pixels with one batched NumPy or PyTorch array operation, they pack `4,096` robots into a single tensor of shape `[4096, num_joints]` and step all `4,096` worlds in one GPU kernel.",
+          "Before stepping a single world, though, you have to define the API contract around `policy(obs) -> action`: the **observation space** (the input struct/tensor passed into `policy(obs)`, such as joint angles, velocities, and camera images) and the **action space** (the output format returned by `policy(obs)`).",
         ],
       },
       {
-        heading: "Designing observations and picking an action space",
+        heading: "Compass grid vs. driver's seat: choosing an action space",
         paragraphs: [
-          "A clean observation vector gives the policy everything it needs to act without tempting it to memorize irrelevant quirks. For manipulation or locomotion, that usually means joint positions, joint velocities, the previous action (so the policy knows what it just asked for), and goal offsets expressed in a local frame.",
-          "Choosing the action space is just as important, and it ties directly back to Course 1 coordinate frames and Course 4 PD controllers. You're usually picking between three options:",
+          "Almost all modern policies output **deltas** (`Δ`) — small relative step nudges from where the robot is right now — aimed at either the joints or the **EEF** (**end-effector / gripper**). Picking **which coordinate frame** those deltas live in ties directly back to Course 1:",
+          "Think about navigating a parking lot. **Base-Frame EEF deltas** are like giving compass directions from the building's front door (\"move `2 cm` North\") — intuitive, until someone rotates the table or parks from a different angle. **Wrist-Frame deltas** are like sitting in the **driver's seat** (\"steer `2 cm` forward toward what my wrist camera sees right in front of the bumper\"). If someone slides the whole table `25 cm` sideways, what the wrist camera sees relative to the fingers hasn't changed at all:",
         ],
         bullets: [
-          "Joint Space deltas: output Δq for each hinge, fed to a joint PD controller. Fast and simple, but tied to one robot geometry and sensitive to workspace shifts.",
-          "Base-Frame EEF deltas: output [Δx, Δy, Δz] in the robot's base frame and let IK convert to joint angles. Cleaner paths, though world-anchored shifts still require re-aiming.",
-          "Wrist-Frame deltas: express motion relative to the gripper or wrist camera ('move 2 cm toward what I see ahead'). Shifts in table position barely faze it because local geometry stays invariant.",
+          "**Joint Space deltas** (`Δq`): nudge each motor angle directly. Zero IK needed, but tied to one arm's link lengths and fragile when objects shift across the table.",
+          "**Base-Frame EEF deltas** (`Δx_base`): nudge `[Δx, Δy, Δz]` in the robot base's compass grid via IK. Smooth straight lines, though workspace shifts change global coordinates.",
+          "**Wrist-Frame deltas** (`ΔT_wrist`): nudge relative to the gripper/wrist camera's own driver's seat (`T_base←eef · ΔT_wrist`), staying naturally invariant when tables or objects move.",
         ],
+        codeSnippet: {
+          language: "python",
+          caption: "Batched GPU rollout shape + driver's-seat Wrist-Frame delta transform",
+          code: `# Vectorized sim: step 4,096 robots at once with zero Python for-loops!
+obs = sim.reset()                      # shape: (4096, obs_dim)
+delta_wrist = policy(obs)              # shape: (4096, 6) small EEF nudges
+
+# Driver's-seat update: apply nudge in local wrist frame, then solve IK
+T_target = T_base_eef @ pose_from_delta(delta_wrist)
+q_target = batched_ik(T_target)        # shape: (4096, num_joints)`,
+        },
       },
     ],
     sandboxPrompt:
-      "Switch between Joint Space, Base Frame EEF Δ, and Wrist Frame Δ in the Action Space Arena below. Slide Table shift (m) away from zero and toggle between 10 Hz and 50 Hz to watch how coordinate frames and control rate shape both error and smoothness.",
+      "Switch between **Joint Space**, **Base Frame EEF Δ**, and **Wrist Frame Δ** in the Action Space Arena below. Drag **Table shift (m)** away from zero and toggle between `10 Hz` and `50 Hz` to see how frame choice and control rate govern both tracking accuracy and smoothness.",
     sectionsAfterSandbox: [
       {
-        heading: "Why frequency and frames show up together",
+        heading: "What the arena reveals about control rate and frames",
         paragraphs: [
-          "Notice in the arena what happens when you drop Policy frequency from 50 Hz down to 10 Hz. Each policy command gets held constant for 100 milliseconds while the underlying PD loop keeps stepping, producing visible corner-cutting and choppy accelerations. Running the exact same policy at 50 Hz smooths out those kinks immediately.",
-          "At the same time, look at the Table shift slider: Joint Space blindly replays old joint targets and misses the shifted mug by nearly the full table offset, whereas Wrist Frame Δ stays locked onto the local target relative to the gripper. Picking the right frame gives you generalization for free before you even collect extra training data.",
+          "Drop **Policy frequency** from `50 Hz` down to `10 Hz` first: because each AI nudge is held for a full `100 ms` before the next camera check, curved paths turn into chunky stair-steps. Bumping the rate up to `50 Hz` makes those deltas short and silky.",
+          "Next, slide **Table shift** out to `0.25 m`: **Joint Space** replays memorized joint angles into empty air, whereas **Wrist Frame Δ** rides along with the local view from the gripper and lands cleanly on target — giving you generalization from pure Course 1 geometry before collecting a single extra training demo.",
         ],
       },
     ],
     mathTakeaway: {
-      title: "Action space as a low-level PD target",
-      formula: "q_target = q + Δq   (Joint)   |   q_target = IK(T_base←eef · ΔT_wrist)   (Wrist Δ)",
+      title: "Mapping Joint vs. Wrist-Frame policy deltas to motor targets",
+      formula: "q_target = q + Δq   (Joint)     |     q_target = IK( T_base←eef · ΔT_wrist )   (Wrist Δ)",
       explanation:
-        "Even when policies act in Cartesian or wrist coordinates, a Course 4 joint PD controller (τ = Kp(q_target − q) − Kd q̇) ultimately drives the motors.",
+        "Right-multiplying T_base←eef by ΔT_wrist applies the policy's small nudge in the gripper's own local driver's-seat frame before IK and a Course 4 PD loop move the joints.",
+      symbolTable: [
+        { symbol: "q, Δq", meaning: "Current joint angle vector `q` and small relative joint nudge `Δq`" },
+        { symbol: "T_base←eef", meaning: "Current `4×4` homogeneous transform of the gripper (`EEF`) in the base frame" },
+        { symbol: "ΔT_wrist", meaning: "Small `4×4` relative motion nudge expressed in the wrist/gripper's local frame" },
+        { symbol: "q_target", meaning: "Target joint angles passed down to the `1,000 Hz` joint PD controller" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "You train a tabletop wiping policy using only a wrist-mounted camera, and then someone rolls the table 25 cm to the left. Which action representation breaks the least without retraining?",
+        "You train a mug-grasping policy using a wrist-mounted camera, and the next morning someone rolls the workbench `25 cm` to the left. Which action space keeps working best without retraining?",
       options: [
-        "Absolute joint angles recorded from the original table position",
-        "Wrist-frame end-effector deltas relative to the gripper",
-        "Open-loop motor torque pulses in world coordinates",
+        "Absolute joint angles memorized at the old workbench position",
+        "Wrist-frame end-effector deltas (`ΔT_wrist`) relative to the gripper",
+        "Fixed open-loop motor torque scripts timed by a stopwatch",
       ],
       correctIndex: 1,
       explanation:
-        "Wrist-frame deltas describe motion relative to the gripper and wrist camera themselves, so translating the table leaves the local sensor-to-action relationship intact.",
+        "Wrist-frame deltas express motion from the gripper and wrist camera's own point of view (`driver's seat`), so sliding the workbench leaves the local camera-to-action mapping unchanged.",
     },
     modernRoboticsNote:
-      "In production VLA and teleoperation stacks, policies almost never output raw torques; they output either delta joint positions or delta end-effector poses at 20–50 Hz into a damped IK/PD controller.",
+      "Modern **VLA** (**Vision-Language-Action**, multimodal AI models turning images + text into robot moves) and **teleoperation** (human remote-control) stacks almost universally output `20–50 Hz` wrist- or EEF-delta chunks into a damped IK/PD controller.",
   },
 
   "c6-m3": {
     moduleId: "c6-m3",
     readTime: "8 min read",
     intro:
-      "Writing a reward function for folding a towel or pouring coffee without spilling is surprisingly hard. Often the simplest way to teach a robot a finicky skill is just to show it — guiding the arm yourself with a joystick, leader-follower rig, or VR controller, and asking a neural network to imitate your hands.",
+      "Try writing an equation that scores how neatly a towel is folded or how gently a ripe strawberry is picked, and you'll spend weeks fighting edge cases. Often the most human way to teach a robot a dexterous skill is **teleoperation** (a human remote-controlling the robot to record training demos) — often using a **leader-follower rig** (a lightweight twin puppet arm moved by a human operator's hands while the robot mirrors every joint).",
     sectionsBeforeSandbox: [
       {
-        heading: "Behavior cloning and the covariate shift trap",
+        heading: "Behavior Cloning, rollouts, and the covariate shift snowball",
         paragraphs: [
-          "The most direct form of imitation learning is Behavior Cloning (BC): record pairs of (observation, expert action) during human teleoperation and train a network with supervised regression to predict the human's next move. On paper it looks just like standard image classification or curve fitting.",
-          "On a real robot, naive single-step BC runs into a nasty feedback loop called compounding covariate shift. Every physical rollout has tiny execution noise. A 2-millimeter drift puts the gripper slightly outside the clean path the human demonstrated. Because the network never saw that slightly off-center state during training, its next prediction is a bit worse — which pushes it even farther off course until the gripper drifts completely off the table.",
+          "**Behavior Cloning (BC)** turns human demos into standard **supervised regression** (curve-fitting inputs `X` to continuous targets `Y`): record thousands of `(observation, human_action)` pairs and train a policy `π_BC` to predict what the human did in each state.",
+          "Everything looks great on validation loss until you run a live **rollout** (a start-to-finish test run on the robot). Suppose a tiny motor hiccup nudges the gripper `3 mm` left of any path the human ever demonstrated. That drift into unfamiliar states outside the training set is called **covariate shift**. Because `π_BC` never saw a recovery from `3 mm` off-track, it makes a slightly worse mistake — drifting `8 mm`, then `20 mm`, until errors snowball quadratically (`O(ε · T²)`) right off the table.",
         ],
       },
       {
-        heading: "Fixing jitter and mode-averaging: Action Chunking & Diffusion",
+        heading: "Why MSE drives into obstacles — and how Chunking + Diffusion fix it",
         paragraphs: [
-          "Two practical ideas turned imitation learning from a fragile lab demo into a workhorse for bimanual manipulation:",
+          "Naive Behavior Cloning also hits a mathematical trap whenever humans demonstrate two equally valid ways around an obstacle (say, steering `+0.2` left around a mug on half the demos and `-0.2` right on the other half). Training with **MSE (Mean Squared Error)** — the standard curve-fitting loss that minimizes squared distance `(a_pred − a_demo)²` to training actions — mathematically forces the network to output the **arithmetic mean** of those two paths (`0.0`), driving straight into the mug!",
+          "Two breakthroughs rescued **bimanual** (two-armed) imitation learning from covariate shift and MSE averaging:",
         ],
         bullets: [
-          "Action Chunking (ACT): instead of predicting just one tiny action for the next 20 ms step, predict a short sequence (chunk) of the next 16–50 steps at once. Executing chunks enforces temporal consistency, cuts out high-frequency hesitation, and slashes the number of sequential decisions where errors can compound.",
-          "Diffusion Policies: suppose a human demonstrator sometimes goes left around a mug and sometimes goes right. A plain MSE regression model averages the two choices and drives straight through the middle of the mug. Diffusion policies treat action generation as iterative denoising from random noise, letting the model represent multi-modal choices cleanly and commit to one valid path.",
+          "**Action Chunking** (`ACT`): just like **streaming audio/video buffers** download `2-second` chunks of frames instead of stuttering one sample at a time, the policy predicts the next `H = 16–50` action steps in one shot — cutting jerky hesitation and shrinking decision steps from `T` down to `T / H`.",
+          "**Diffusion Policies:** inspired by **AI image generators** (like Stable Diffusion turning random TV static into one crisp photo), the policy starts from random trajectory noise and iteratively denoises it into **one clean path** (either cleanly left **or** cleanly right, never the destructive average).",
         ],
+        codeSnippet: {
+          language: "python",
+          caption: "Why MSE averages two valid paths into a crash vs. multimodal sampling",
+          code: `left_demos  = [+0.20, +0.20, +0.20]   # steer +0.2 rad left of the mug
+right_demos = [-0.20, -0.20, -0.20]   # steer -0.2 rad right of the mug
+all_demos   = left_demos + right_demos
+
+# Minimizing Mean Squared Error (MSE) predicts the exact mean:
+mse_action = sum(all_demos) / len(all_demos)  # 0.00 rad -> drives into the mug!`,
+        },
       },
     ],
     sandboxPrompt:
-      "In Module 6.3, explore the compounding error and multimodal averaging trade-offs directly in the companion notebook — you'll step through a 2D corridor navigation demo where naive MSE averages two valid paths into an obstacle while chunked/multimodal policies pick a clean route.",
+      "Open the companion notebook (`03_imitation_learning_behavior_cloning.py`) below to watch a plain MSE policy average left/right demos straight into an obstacle, then switch on multi-step action chunking and multimodal selection to steer cleanly around it.",
     sectionsAfterSandbox: [
       {
-        heading: "Collecting demonstrations that actually generalize",
+        heading: "What makes a teleoperation dataset worth its weight in gold",
         paragraphs: [
-          "Even with action chunking and diffusion, imitation learning is only as broad as the demonstrations you feed it. If all fifty demos start with the mug in the exact same square centimeter, the policy will freeze or flail the first time someone sets the mug down crooked.",
-          "Good teleop datasets deliberately vary object starting poses, lighting, and clutter — and increasingly mix in recovery demos where the human gently bumps an object out of place and corrects it, teaching the policy what to do when a state is slightly messy.",
+          "Even the best Diffusion Policy can only imitate behaviors covered by its demos. If you record `50` spotless picks with the mug dead-center under bright studio lamps, the robot will still stall when someone sets the mug near the edge.",
+          "Experienced teleoperators deliberately randomize starting poses, toss clutter onto the table, and record short **recovery nudges** — purposely letting the gripper start slightly off-center and guiding it back — so the policy actually sees how to recover from small mistakes.",
         ],
       },
     ],
     mathTakeaway: {
-      title: "Quadratic compounding error vs. action chunking",
-      formula: "E[J(π_BC)] ≤ O(ε · T²)   →   chunking horizon H reduces decision steps from T to T/H",
+      title: "Compounding Behavior Cloning error vs. Action Chunking",
+      formula: "E[J(π_BC)] ≤ O(ε · T²)     →     chunking horizon H cuts effective steps to T / H",
       explanation:
-        "Single-step errors ε grow quadratically over episode length T due to covariate shift; predicting H-step chunks shrinks effective horizon and smooths motion.",
+        "Because each small error ε pushes the robot into unfamiliar states (covariate shift), total trajectory cost grows with T². Predicting H-step chunks slashes compounding steps.",
+      symbolTable: [
+        { symbol: "π_BC", meaning: "Behavior Cloning policy trained by supervised learning on human demos" },
+        { symbol: "E[J(π_BC)]", meaning: "Expected cumulative mistake / cost across a full test rollout" },
+        { symbol: "ε", meaning: "Average single-step prediction error (`epsilon`) on states seen in training" },
+        { symbol: "T", meaning: "Total number of control steps in an episode (e.g., `500` ticks)" },
+        { symbol: "H", meaning: "Action chunk length (e.g., predicting `H = 25` future steps per inference)" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "In half your teleoperation demos, you reach around the left side of a water bottle to grab a snack; in the other half, you reach around the right side. What happens if you train a plain MSE regression behavior-cloning policy on that dataset?",
+        "In half your teleoperation demos you reach left around a water bottle; in the other half you reach right. What happens if you train a plain **MSE (Mean Squared Error)** regression Behavior Cloning policy on those demos?",
       options: [
-        "It randomly alternates between left and right cleanly on every episode",
-        "It averages the two trajectories and steers straight into the water bottle",
-        "It refuses to move until you add a sparse RL reward",
+        "It cleanly flips a coin and picks left or right on each episode",
+        "It outputs the average of left and right, steering straight into the water bottle",
+        "It refuses to move until you add a reinforcement learning reward",
       ],
       correctIndex: 1,
       explanation:
-        "Standard MSE regression outputs the conditional mean of the demonstrations. The mean of going left and going right goes straight down the center into the obstacle.",
+        "Minimizing Mean Squared Error (`MSE`) converges to the conditional mean of all demonstrated actions at that state — and the average of `+left` and `−right` goes straight through the center obstacle.",
     },
     modernRoboticsNote:
-      "Modern visuomotor policies like ACT, Diffusion Policy, and Flow-Matching VLA action heads all predict multi-step action chunks rather than single frames, typically blending overlapping chunks with temporal ensembling.",
+      "Systems like **ALOHA / ACT** and **Diffusion Policy** pair multi-step action chunks with **temporal ensembling** (smoothly blending overlapping predicted chunks with exponential weights so transitions never jerk at chunk boundaries).",
   },
 
   "c6-m4": {
     moduleId: "c6-m4",
     readTime: "8 min read",
     intro:
-      "Imitation learning is great when a human can smoothly teleoperate the task, but nobody wants to teleoperate a 12-motor quadruped sprinting up rocky stairs at 50 Hz. For dynamic balance, locomotion, and forceful contact recovery, Reinforcement Learning (RL) lets the robot discover motor strategies we couldn't easily demonstrate by hand.",
+      "Imitation learning shines when a human can puppeteer the task calmly, yet no human on Earth can simultaneously wiggle `12` leg motors at `50 Hz` to keep a quadruped upright on icy stairs. When a skill demands reflexes faster than human hands, **Reinforcement Learning (RL)** lets the robot discover control strategies through millions of simulated trials.",
     sectionsBeforeSandbox: [
       {
-        heading: "Dense vs. sparse rewards (and the art of not breaking your robot)",
+        heading: "\"Hotter / Colder\" vs. Goodhart's Law in reward design",
         paragraphs: [
-          "If you only give a robot a +10 sparse reward when it reaches a goal, a randomly flailing policy starting two meters away will almost never stumble into the goal by luck — it gets zero learning signal. So we add dense shaping rewards, like subtracting the distance to the target on every step.",
-          "Here's the catch: RL optimizers are ruthlessly literal. Whatever loophole exists in your reward formula, the policy will find it. Forget to penalize large motor torques or sudden jumps between consecutive actions, and the policy learns to vibrate violently at 50 Hz or fling itself forward using unrealistic simulator spikes. Crank the energy penalty too high, on the other hand, and the robot discovers a 'lazy' exploit: sit completely still, collect zero action penalties, and ignore the goal altogether.",
+          "In RL, after every action the simulator hands the policy a scalar **step reward** (`r_t`) — a single instant score for that `20 ms` tick. Across a whole run, the agent tries to maximize its discounted **episode return** (the total score accumulated across a whole run), weighted by a **discount factor** `γ` (**gamma**) — a `0.95–0.99` patience multiplier making immediate rewards count slightly more than distant ones.",
+          "Think about the childhood game **\"Hotter / Colder.\"** Only saying \"You found it!\" at the exact hiding spot is a **sparse reward** — clean and honest, except a random beginner wandering a big house almost never stumbles onto the prize to learn anything. Calling out \"warmer... warmer... colder!\" on every step is a **dense shaping reward** (`−w_dist · distance`). Dense hints make learning `100×` faster, until you bump into **Goodhart's Law / Software KPI Gaming**: just like paying engineers per lines of code produces bloated files instead of working apps, RL ruthlessly exploits every loophole in your formula! Forget smoothness penalties and motors chatter violently; set the energy penalty too high and the robot learns to play dead so it pays zero energy tax.",
         ],
       },
       {
-        heading: "PPO across parallel worlds and curriculum staging",
+        heading: "How PPO learns calmly across thousands of parallel robots",
         paragraphs: [
-          "Most modern sim-to-real locomotion stacks use Proximal Policy Optimization (PPO) paired with thousands of parallel simulation environments. PPO collects short rollouts across all environments, estimates which actions beat the average return (advantage), and updates the policy cautiously within a clipped trust region so one noisy batch doesn't blow up an already decent gait.",
-          "Instead of dropping an untrained policy onto 30-centimeter stairs on step one, teams stage a curriculum: start on flat ground at slow walking speeds, and automatically bump up terrain height or obstacle roughness only when the policy proves it can succeed consistently.",
+          "Most deployed locomotion policies are trained with **Proximal Policy Optimization (PPO)** in three calm, repeatable beats: **(1) Rollout collection** — let `4,096` simulated robots try the current policy for a couple seconds; **(2) Advantage estimation** — score each move by asking \"did this action earn a better return than our usual average from this state?\"; and **(3) Clipped cautious update** — nudge network weights toward positive-advantage moves while **clipping** how far the policy is allowed to change in a single update so one lucky batch never wrecks an already working walk.",
+          "Translating the textbook reward formula into Python is completely straightforward — `‖v‖` is just Euclidean vector length (`np.linalg.norm`), and the indicator `𝟙[success]` is literally `1.0 if at_goal else 0.0`:",
         ],
+        codeSnippet: {
+          language: "python",
+          caption: "Shaped step reward in Python: progress + goal bonus - effort & jerk",
+          code: `dist = np.linalg.norm(pos - goal_pos)            # ||p_t - p_goal||
+at_goal = 1.0 if dist < 0.03 else 0.0            # 1[success] indicator
+effort = np.sum(action ** 2)                     # ||a_t||^2 torque/energy cost
+jerk   = np.sum((action - prev_action) ** 2)     # ||a_t - a_{t-1}||^2 chatter cost
+
+reward = -w_dist * dist + r_goal * at_goal - w_act * effort - w_rate * jerk`,
+        },
       },
     ],
     sandboxPrompt:
-      "Adjust the Dense distance weight, Sparse goal bonus, and Energy / action penalty sliders in the Reward Shaping Lab below. Watch the reward contour grid and simulated greedy trajectory shift between Clean Reach, Lazy / Reward Hacking, and Overshoot / Oscillating.",
+      "Tune the **Dense distance weight**, **Sparse goal bonus**, **Energy / action penalty**, and **Discount factor** `γ` sliders in the Reward Shaping Lab below. Watch the reward landscape and rollout trajectory flip between **Clean Reach**, **Lazy / Reward Hacking**, and **Overshoot / Oscillating**.",
     sectionsAfterSandbox: [
       {
-        heading: "Reading reward diagnostics before touching real motors",
+        heading: "Checking action-rate chatter before touching real gearboxes",
         paragraphs: [
-          "Try pushing Energy / action penalty high while keeping Dense distance weight low: the trajectory stops cold near the start because staying put earns a higher total episode return than spending energy to move. Now drop the Energy penalty near zero and crank the goal incentives: the agent sprints straight at the goal, blows past it, and rings back and forth.",
-          "In real RL tuning, you spend just as much time inspecting action-rate norms (`||a_t − a_{t−1}||²`) and joint velocity histograms as you do watching the success rate curve. A policy that hits 98% success in sim by slamming motors end-to-end will burn out a real gearbox in five minutes.",
+          "Crank the **Energy / action penalty** way up in the lab first: notice how the robot parks near its starting spot because doing nothing beats paying the movement tax! Now drop the penalty to zero and boost goal weights: the trajectory sprints in and rings wildly across the goal.",
+          "Before deploying any sim-trained RL policy onto real motors, robotics engineers check **action-rate norms** (`‖a_t − a_{t−1}‖²`) just as closely as episode return. A gait that scores `99%` in sim by hammering commands from `+1` to `−1` every `20 ms` will shake real bolts loose in under a minute.",
         ],
       },
     ],
     mathTakeaway: {
-      title: "Standard shaped RL step reward with smoothness regularization",
+      title: "Shaped RL step reward with actuator smoothness penalties",
       formula: "r_t = −w_dist · ‖p_t − p_goal‖ + R_goal · 𝟙[success] − w_act · ‖a_t‖² − w_rate · ‖a_t − a_{t−1}‖²",
       explanation:
-        "Task progress pulls the robot toward the goal, while action magnitude and action-rate penalties keep motor commands smooth enough for physical actuators.",
+        "Dense distance hints (" + "\"warmer/colder\"" + ") and the sparse goal bonus pull the robot to the target, while effort and frame-to-frame rate penalties keep real actuators cool and quiet.",
+      symbolTable: [
+        { symbol: "r_t", meaning: "Scalar step reward earned on control tick `t` (summed with discount `γ` for episode return)" },
+        { symbol: "‖p_t − p_goal‖", meaning: "Euclidean 3D distance (`np.linalg.norm`) between current position `p_t` and goal" },
+        { symbol: "𝟙[success]", meaning: "Boolean indicator: `1.0` when inside the goal tolerance, `0.0` otherwise" },
+        { symbol: "‖a_t‖²", meaning: "Squared action magnitude — penalizes excessive motor torque / battery drain" },
+        { symbol: "‖a_t − a_{t−1}‖²", meaning: "Squared jump from last tick's action — suppresses high-frequency motor buzz" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "During RL training for a quadruped, your robot scores great episode returns in simulation by standing completely frozen in place instead of walking toward the velocity command. Which bug is the most likely culprit?",
+        "During RL training, your quadruped achieves a surprisingly high episode return by standing completely frozen in place instead of trotting forward. Which reward bug is most likely happening?",
       options: [
-        "Your energy, torque, or survival-bonus weights overpower the forward velocity tracking reward",
-        "PPO's discount factor γ is slightly below 1.0",
-        "The simulator is running too many parallel environments",
+        "Energy/torque penalties (or per-step 'staying alive' bonuses) outweigh the forward progress reward, making standing still the highest-scoring loophole",
+        "The discount factor `γ` was set to `0.99` instead of `1.00`",
+        "GPU vectorization ran `4,096` robots instead of `1`",
       ],
       correctIndex: 0,
       explanation:
-        "When action/energy penalties or per-step 'alive' bonuses outweigh the reward for making progress, standing still becomes the mathematically optimal reward-hacking strategy.",
+        "Goodhart's Law in action: when moving costs more in action penalties than it earns in progress reward (or standing still collects free survival points), freezing in place is mathematically optimal.",
     },
     modernRoboticsNote:
-      "Isaac Lab and MJX locomotion configs routinely combine 6–10 reward terms — linear/angular velocity tracking, foot air-time, orientation stability, torque, and action-rate penalties — tuned via ablation curves before hardware transfer.",
+      "Production locomotion frameworks like **Isaac Lab** tune 6–10 reward terms via **ablation** studies (removing or changing one reward term at a time to verify what each weight actually contributes before hardware deployment).",
   },
 
   "c6-m5": {
     moduleId: "c6-m5",
     readTime: "8 min read",
     intro:
-      "Every simulator is a polite fiction. Floors in simulation have crisp Coulomb friction, links weigh exactly what the CAD file says, and observations arrive with zero delay. Unbox a real robot on dusty tile with a heavier mug and 35 milliseconds of USB camera lag, and a brittle policy trained in one idealized simulator falls apart on its first step.",
+      "Shipping a policy trained in one clean simulator straight onto real hardware feels just like watching code pass `100%` of `localhost` **unit-test mocks** (`0 ms` network lag, clean JSON) and immediately crash in production. Simulators use **idealized textbook friction**, exact CAD weights, and instant array reads; real tile floors collect dust, grippers wear down, and USB buses lag by `35 ms`.",
     sectionsBeforeSandbox: [
       {
-        heading: "Closing the reality gap with Domain Randomization",
+        heading: "Domain Randomization is chaos engineering for physics",
         paragraphs: [
-          "If we can't model every loose belt, slick floorboard, and cable snag to perfection, we can do the next best thing: train the policy across a wide range of imperfectly modeled worlds. On every simulated episode, Domain Randomization (DR) scrambles physical parameters — floor friction, link and payload masses, actuator stiffness, sensor noise, and control latency.",
-          "Crucially, if you pair DR with a short observation history (or recurrent memory), the policy doesn't just become conservatively sluggish. By watching how the robot actually responds over the last half-second of commands, it implicitly infers whether the floor is icy or the payload is heavy and adjusts its push online.",
+          "A **Nominal Policy** — a policy trained only in one fixed, idealized default simulator with zero randomization — overfits to that single polite world. Drop floor grip by `40%` or add `35 ms` of camera-to-motor delay, and its aggressive gains slip and oscillate.",
+          "**Domain Randomization (DR)** brings **production chaos engineering and fuzz testing** to physics training. At the start of every simulated episode, we randomly scramble world parameters `ξ`: floor friction, payload mass, motor strength, sensor noise, and communication latency. Better yet, when we feed the policy **recurrent memory** (a short sliding window of recent observations and actions over the last `0.5 s`), it doesn't just become timid — it feels how much the arm sagged or slipped on the last ten ticks and adapts online!",
         ],
       },
       {
-        heading: "Hierarchical Vision-Language-Action (VLA) systems",
+        heading: "Tracing one English prompt through a 3-rate VLA system",
         paragraphs: [
-          "Once low-level motor skills transfer cleanly to hardware, the remaining piece is general reasoning: understanding an instruction like 'put the ceramic bowl next to the sink after wiping the spill' and adapting to objects the robot has never seen in your lab.",
-          "This is where Vision-Language-Action (VLA) models fit into the stack. Built atop pretrained vision-language backbones, a VLA fuses camera images and natural language prompts into robot actions. On real machines, VLAs increasingly run as hierarchical meta-controllers: a heavier vision-language backbone reasons at a few hertz and emits semantic subgoals or short action chunks, while a fast motor head (50+ Hz) and classical safety filters execute smooth contact-rich motion underneath.",
+          "Once low-level control survives real-world messiness, **Vision-Language-Action (VLA)** models connect internet-scale visual and language understanding directly to physical dexterity. Rather than running a multi-billion-parameter language model at `1,000 Hz`, modern VLA robots split one plain-English request — say, `\"put the ceramic bowl in the sink\"` — across three cooperating clock rates:",
         ],
+        bullets: [
+          "`5 Hz` **Vision-Language Planner (VLM):** reads workspace cameras + `\"put the ceramic bowl in the sink\"`, locates the chipped white bowl and stainless sink, and updates high-level semantic conditioning every `200 ms`.",
+          "`50 Hz` **Action-Chunk Head:** a lightweight diffusion or flow-matching transformer takes those visual-language tokens + wrist state and streams smooth `50 Hz` wrist-frame pose deltas (`ΔT_wrist`) toward the bowl rim and over the sink lip.",
+          "`1,000 Hz` **Course 4 Impedance Controller:** converts those `50 Hz` targets into gentle spring-damper joint torques `τ = g(q) + J(q)ᵀ F_hand` so setting the ceramic bowl down against hard steel never chips the rim!",
+        ],
+        codeSnippet: {
+          language: "python",
+          caption: "Tracing 'put the ceramic bowl in the sink' across 5 Hz, 50 Hz, and 1,000 Hz",
+          code: `# 5 Hz: VLM grounds language + scene cameras into task tokens
+vlm_tokens = vlm_backbone(rgb_cams, prompt="put the ceramic bowl in the sink")
+
+# 50 Hz: fast action head denoises a smooth chunk of wrist-frame deltas
+wrist_deltas = diffusion_action_head(vlm_tokens, wrist_cam, q_history)
+
+# 1,000 Hz: Course 4 impedance + gravity comp touches the sink gently!
+tau = gravity_torque(q) + J(q).T @ (K @ (x_ref - x) - B @ x_vel)`,
+        },
       },
     ],
     sandboxPrompt:
-      "Perturb Floor friction, Payload mass, and Control latency in the Sim-to-Real Mismatch Explorer below. Toggle between the Nominal Policy and the Domain-Randomized Policy to see how unmodeled lag and heavy payloads pull a nominal controller off course.",
+      "Scramble **Floor friction**, **Payload mass**, and **Control latency** in the Sim-to-Real Mismatch Explorer below. Toggle between the **Nominal Policy** (trained on fixed mocks) and the **Domain-Randomized Policy** (trained with physics fuzzing) to watch how latency and slip affect real tracking.",
     sectionsAfterSandbox: [
       {
-        heading: "Putting the whole curriculum together",
+        heading: "How Courses 1–6 click together into one real machine",
         paragraphs: [
-          "Look closely at what happens in the explorer when you raise Control latency toward 40–60 ms or drop Floor friction down to 0.4x: the nominal policy begins slipping and ringing around the target curve because its feedback gains assume instant response and ideal traction. Meanwhile, the domain-randomized policy trims peak accelerations, adapts for sag, and preserves high success rates across the sweep.",
-          "Across Courses 1 through 6, the big lesson is that modern embodied AI didn't replace classical robotics — it sits right on top of it. Frames, Jacobians, state estimation, planning, PD control, and learned policies all reinforce each other inside every capable machine working in the real world.",
+          "Push **Control latency** up to `45 ms` and drop **Floor friction** to `0.5×` in the explorer: the **Nominal Policy** overshoots and skids because it expects `0 ms` delay and perfect grip, whereas the **Domain-Randomized Policy** leads its predictions ahead of the delay and caps lateral push inside available traction.",
+          "Stepping back across all six courses, I hope one takeaway feels unmistakable: embodied AI didn't make classical robotics obsolete — it gave classical robotics eyes, common sense, and adaptability. Coordinate frames (Course 1), Jacobians (Course 2), collision planning (Course 3), impedance dynamics (Course 4), Bayesian state estimation (Course 5), and learned policies (Course 6) all run side by side inside every capable robot we build today.",
         ],
       },
     ],
     mathTakeaway: {
-      title: "Domain-randomized policy objective across physics distribution p(ξ)",
-      formula: "max_θ  𝔼_{ξ ~ p(ξ)} [ ∑_t γᵗ r(s_t, a_t; ξ) ] ,   ξ = (μ_friction, m_payload, τ_latency, ...)",
+      title: "Domain-randomized policy training across physics distribution p(ξ)",
+      formula: "max_w  𝔼_{ξ ~ p(ξ)} [ ∑_t γᵗ r(s_t, a_t; ξ) ] ,   ξ = (μ_friction, m_payload, Δt_latency, ...)",
       explanation:
-        "Maximizing expected return across a distribution of physical parameters ξ forces the policy to stay robust and infer hidden dynamics from observation history.",
+        "We write neural network weights as w here (avoiding θ, which stood for joint angle in Courses 1–5!). Training w to maximize average return across randomized worlds ξ builds policies that handle messy real hardware.",
+      symbolTable: [
+        { symbol: "w", meaning: "Trainable neural network weights of the policy (written `w` so it never collides with joint angle `θ`)" },
+        { symbol: "ξ", meaning: "Randomized physics tuple (`xi`): friction, payload mass, motor delay, sensor noise" },
+        { symbol: "𝔼_{ξ ~ p(ξ)}", meaning: "Average episode return across thousands of randomly fuzzed simulator worlds `ξ`" },
+        { symbol: "γᵗ", meaning: "Discount factor `γ` raised to step `t` (`0.99ᵗ`), weighting near-term rewards slightly higher" },
+      ],
     },
     checkYourIntuition: {
       question:
-        "Your walking policy succeeds 100% in simulation, yet on real hardware the legs oscillate wildly and fall over within two seconds. Checking logs, you find the real camera-to-motor loop has 35 ms of unmodeled delay. What is the cleanest fix?",
+        "A **Nominal Policy** walks cleanly in simulation (`0 ms` lag), yet on the real robot its legs oscillate wildly within two seconds. Your logs reveal `35 ms` of camera-to-actuator bus latency on hardware. What is the cleanest fix?",
       options: [
-        "Remove the IMU sensor so fewer numbers enter the network",
-        "Add randomized observation/action latency buffers (e.g., 0–50 ms) during simulated training via domain randomization",
-        "Lower the simulator physics timestep to 1 Hz",
+        "Delete the joint encoders so the observation vector is shorter",
+        "Inject randomized `0–50 ms` observation and action latency buffers during simulated training (Domain Randomization)",
+        "Drop the low-level motor PD loop down to `1 Hz`",
       ],
       correctIndex: 1,
       explanation:
-        "Training with randomized communication and actuator latency forces the policy to account for delayed feedback instead of relying on zero-delay simulator timing.",
+        "Fuzzing observation and command latency (`0–50 ms`) during training teaches the policy to anticipate realistic hardware delays instead of relying on instant `localhost` simulator reads.",
     },
     modernRoboticsNote:
-      "Contemporary generalist systems (like π₀, GR00T, and OpenVLA derivatives) pair internet-scale VLM pretraining with fast flow-matching or diffusion action heads, bridging high-level language grounding with 50 Hz physical dexterity.",
+      "Generalist foundation policies — such as **π₀ (pi-zero)**, **GR00T**, **Gemini Robotics**, and **OpenVLA** — follow this exact blueprint: internet-pretrained vision-language backbones paired with `50 Hz` flow-matching/diffusion action chunks and `1,000 Hz` compliant controllers.",
   },
 };
 

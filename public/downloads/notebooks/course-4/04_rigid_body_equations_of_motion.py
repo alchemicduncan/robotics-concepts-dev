@@ -31,7 +31,16 @@ def _(mo):
 
     $$M(q)\ddot{q} + C(q, \dot{q})\dot{q} + g(q) = \tau$$
 
-    You can inspect how bending the elbow ($q_2$) transforms the shoulder's effective inertia $M_{11}(q)$, and evaluate the exact inverse dynamics torque split across inertia, Coriolis/centrifugal coupling, and gravity.
+    You can inspect how bending the elbow ($q_2$) transforms the shoulder's effective inertia $M_{11}(q)$, and evaluate the exact **inverse dynamics** torque split across inertia, Coriolis/centrifugal coupling, and gravity.
+
+    ### Python & NumPy Decoder
+    - **Decoding `q`, `dq`, and `ddq`:** In physics equations, dots over variables mean time derivatives. In Python code we write:
+      - `q` (`[q1, q2]`): joint angles (`rad`)
+      - `dq` (`[dq1, dq2]` → $\dot{q}$): joint angular **velocities** (`rad/s`)
+      - `ddq` (`[ddq1, ddq2]` → $\ddot{q}$): joint angular **accelerations** (`rad/s²`)
+    - **Inverse vs. Forward Dynamics:**
+      - **Inverse Dynamics** (`ddq -> tau`, used by controllers): `tau = M @ ddq + c_vec + g_vec`.
+      - **Forward Dynamics** (`tau -> ddq`, used by simulators): rearrange to `M @ ddq = tau - c_vec - g_vec` and call **`np.linalg.solve(M, rhs)`**, which computes `M⁻¹ @ rhs` cleanly and accurately!
     """)
     return
 
@@ -141,7 +150,13 @@ def _(mo):
     ## Try this on your own
 
     1. **Folded vs. stretched inertia ratio:** Compare `M[0, 0]` when the elbow is straight (`q2 = 0°`) vs. tucked tightly (`q2 = 150°`).
-    2. **Forward dynamics check:** Given `tau = np.array([15.0, 2.0])` at `(q1=0, q2=0.5, dq1=0, dq2=0)`, compute `ddq = np.linalg.solve(M, tau - c_vec - g_vec)` and verify plugging `ddq` back into `two_link_dynamics_terms` reproduces `tau`.
+    2. **Forward dynamics round-trip check:** Given motor torques `tau = np.array([15.0, 2.0])` at `(q1=0.2, q2=0.5, dq1=1.2, dq2=-0.8)`, solve for joint accelerations `ddq = np.linalg.solve(M, tau - c_vec - g_vec)` and verify that plugging `ddq` back into `two_link_dynamics_terms` reproduces `tau` to 12+ decimal places!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    First call `_dyn = two_link_dynamics_terms(_q1, _q2, _dq1, _dq2, 0.0, 0.0)` with zero acceleration just to read `_dyn["M"]`, `_dyn["coriolis_tau"]`, and `_dyn["gravity_tau"]`. Solve `_ddq = np.linalg.solve(_dyn["M"], _tau_cmd - _dyn["coriolis_tau"] - _dyn["gravity_tau"])`, then pass `_ddq[0], _ddq[1]` back into `two_link_dynamics_terms` and check `np.allclose`!
+    </details>
     """)
     return
 
@@ -149,15 +164,20 @@ def _(mo):
 @app.cell
 def _(np, two_link_dynamics_terms):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked stretched vs. tucked shoulder inertia ---
     _straight = two_link_dynamics_terms(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)["M"][0, 0]
     _tucked = two_link_dynamics_terms(0.0, np.deg2rad(150.0), 0.0, 0.0, 0.0, 0.0)["M"][0, 0]
-    print(f"Shoulder inertia M11 -> Straight: {_straight:.3f} kg·m² | Tucked (150°): {_tucked:.3f} kg·m²")
+    print(f"[Ex 1] Shoulder inertia M11 -> Straight (0°): {_straight:.3f} kg·m² | Tucked (150°): {_tucked:.3f} kg·m² ({_straight / _tucked:.2f}x)")
 
-    _dyn = two_link_dynamics_terms(0.0, 0.5, 0.0, 0.0, 0.0, 0.0)
-    _tau_cmd = np.array([15.0, 2.0])
+    # --- Exercise 2: Forward dynamics (tau -> ddq) & inverse dynamics (ddq -> tau) round-trip ---
+    _q1_e, _q2_e, _dq1_e, _dq2_e = 0.2, 0.5, 1.2, -0.8  # Non-zero pose AND velocities!
+    _tau_cmd = np.array([15.0, 2.0])                    # Try changing motor torques!
+    _dyn = two_link_dynamics_terms(_q1_e, _q2_e, _dq1_e, _dq2_e, 0.0, 0.0)
+    # Solve M(q) @ ddq = tau - C(q, dq)@dq - g(q)  (equivalent to M^-1 @ rhs)
     _ddq_fwd = np.linalg.solve(_dyn["M"], _tau_cmd - _dyn["coriolis_tau"] - _dyn["gravity_tau"])
-    _check = two_link_dynamics_terms(0.0, 0.5, 0.0, 0.0, _ddq_fwd[0], _ddq_fwd[1])["total_tau"]
-    print(f"Forward accel ddq = {_ddq_fwd.round(3)} rad/s²  |  Inverse check tau = {_check.round(3)} N·m")
+    _tau_check = two_link_dynamics_terms(_q1_e, _q2_e, _dq1_e, _dq2_e, _ddq_fwd[0], _ddq_fwd[1])["total_tau"]
+    assert np.allclose(_tau_check, _tau_cmd)
+    print(f"[Ex 2] Forward accel q̈ (ddq) = {_ddq_fwd.round(3)} rad/s²  |  Inverse check τ = {_tau_check.round(3)} N·m")
     return
 
 

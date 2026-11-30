@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { CheckCircle2, HelpCircle, XCircle } from "lucide-react";
-import type { QuickCheckQuestion } from "@/data/course1Lessons";
+import type { QuickCheckQuestion } from "@/data/lessonTypes";
+import { InlineFormattedText } from "./InlineFormattedText";
 
 export function QuickCheckCard({
   question,
@@ -23,7 +24,7 @@ export function QuickCheckCard({
       </div>
 
       <p className="text-sm font-medium leading-relaxed text-[var(--ink-primary)]">
-        {question.question}
+        <InlineFormattedText text={question.question} />
       </p>
 
       <div className="space-y-2">
@@ -51,7 +52,9 @@ export function QuickCheckCard({
               aria-pressed={picked}
               className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left text-xs transition-colors sm:text-sm ${btnStyle}`}
             >
-              <span>{opt}</span>
+              <span>
+                <InlineFormattedText text={opt} />
+              </span>
               {selected !== null && picked && rightOption && (
                 <CheckCircle2
                   className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
@@ -82,7 +85,7 @@ export function QuickCheckCard({
           <strong className="mr-1">
             {isCorrect ? "Spot on." : "Not quite —"}
           </strong>
-          {question.explanation}
+          <InlineFormattedText text={question.explanation} />
         </div>
       )}
     </section>

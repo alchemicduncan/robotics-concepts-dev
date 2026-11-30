@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
 
 type FrameId = "world" | "base" | "shoulder" | "wrist" | "camera" | "table" | "mug";
@@ -74,6 +74,7 @@ function pathToRoot(id: FrameId): FrameId[] {
 }
 
 export function TfTreeSandbox() {
+  const uid = useId();
   const [shoulderDeg, setShoulderDeg] = useState(42);
   const [wristDeg, setWristDeg] = useState(-32);
   const [mugX, setMugX] = useState(0.25);
@@ -168,11 +169,13 @@ export function TfTreeSandbox() {
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <label className="flex items-center gap-1.5">
-            <span className="text-[var(--ink-muted)]">Express</span>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor={`${uid}-source`} className="font-medium text-[var(--ink-secondary)]">
+              Find
+            </label>
             <select
-              aria-label="Source frame"
+              id={`${uid}-source`}
               value={sourceFrame}
               onChange={(e) => setSourceFrame(e.target.value as FrameId)}
               className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-1 font-mono font-semibold text-[var(--ink-primary)]"
@@ -183,11 +186,13 @@ export function TfTreeSandbox() {
                 </option>
               ))}
             </select>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span className="text-[var(--ink-muted)]">in frame</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <label htmlFor={`${uid}-target`} className="font-medium text-[var(--ink-secondary)]">
+              from
+            </label>
             <select
-              aria-label="Target frame"
+              id={`${uid}-target`}
               value={targetFrame}
               onChange={(e) => setTargetFrame(e.target.value as FrameId)}
               className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-1 font-mono font-semibold text-[var(--ink-primary)]"
@@ -198,7 +203,8 @@ export function TfTreeSandbox() {
                 </option>
               ))}
             </select>
-          </label>
+            <span className="font-medium text-[var(--ink-secondary)]">&apos;s point of view</span>
+          </div>
         </div>
 
         <button
@@ -213,16 +219,29 @@ export function TfTreeSandbox() {
 
       <div className="grid divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]">
         {/* Left: Directed TF Tree Graph */}
-        <div className="p-3 lg:col-span-5 flex flex-col justify-between bg-[var(--surface-subtle)]/30">
-          <div className="flex items-center justify-between text-[11px] font-mono text-[var(--ink-muted)] px-1">
-            <span>Directed TF Tree</span>
-            <span>
-              <span className="text-amber-600 dark:text-amber-400">amber = T⁻¹</span> ·{" "}
-              <span className="text-[var(--brand-accent)]">blue = T</span>
-            </span>
+        <div className="p-3 lg:col-span-5 flex flex-col justify-between gap-2 bg-[var(--surface-subtle)]/30">
+          <div className="space-y-1 px-1">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono text-[var(--ink-muted)]">
+              <span className="font-sans font-semibold text-[var(--ink-primary)]">
+                Transform Tree (TF)
+              </span>
+              <span>
+                <span className="text-[var(--brand-accent)]">blue solid = parent→child (T)</span>
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--ink-muted)]">
+              <span className="font-mono text-amber-600 dark:text-amber-400">
+                amber dashed = reverse child→parent (T⁻¹)
+              </span>
+            </div>
           </div>
 
-          <svg viewBox="0 0 300 285" className="h-[250px] w-full select-none" role="img" aria-label="Transform tree graph highlighting active forward and inverted edges">
+          <svg
+            viewBox="0 0 300 285"
+            className="h-[245px] w-full select-none"
+            role="img"
+            aria-label={`Transform tree highlighting path from ${targetFrame} to ${sourceFrame}`}
+          >
             {ALL_FRAMES.map((child) => {
               const parent = PARENT_OF[child];
               if (!parent) return null;
@@ -259,7 +278,17 @@ export function TfTreeSandbox() {
               return (
                 <g
                   key={id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Switch point-of-view frame to ${id}`}
                   onClick={() => setTargetFrame(id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") setTargetFrame(id);
+                    if (e.key === " ") e.preventDefault();
+                  }}
+                  onKeyUp={(e) => {
+                    if (e.key === " ") setTargetFrame(id);
+                  }}
                   className="cursor-pointer"
                 >
                   <rect
@@ -271,8 +300,6 @@ export function TfTreeSandbox() {
                     fill={
                       isTarget
                         ? "var(--brand-accent)"
-                        : isSource
-                        ? "var(--surface-card)"
                         : "var(--surface-card)"
                     }
                     stroke={
@@ -300,12 +327,16 @@ export function TfTreeSandbox() {
             })}
           </svg>
 
+          <p className="px-1 text-[11px] text-[var(--ink-muted)]">
+            Tip: click any node in the tree to switch the camera view.
+          </p>
+
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--ink-secondary)]">
             <div className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)] mb-1">
               Chained Transform Lookup
             </div>
             {chain.steps.length === 0 ? (
-              <span>Identity (same frame)</span>
+              <span>Identity (same frame — zero offset)</span>
             ) : (
               <div className="flex flex-wrap items-center gap-1">
                 {chain.steps.map((st, idx) => (
@@ -330,7 +361,7 @@ export function TfTreeSandbox() {
         </div>
 
         {/* Right: 2D Tabletop Scene + Sliders + Matrix */}
-        <div className="p-3 lg:col-span-7 space-y-3 bg-engineering-grid">
+        <div className="p-3 lg:col-span-7 space-y-3 bg-engineering-grid flex flex-col justify-between">
           <svg viewBox="0 0 360 230" className="h-[205px] w-full select-none" role="img" aria-label="2D tabletop scene with robot arm, wrist camera, table, and mug">
             {/* Table */}
             <rect
@@ -379,41 +410,108 @@ export function TfTreeSandbox() {
             <div className="space-y-2 text-xs">
               <div>
                 <div className="flex justify-between">
-                  <label htmlFor="tf-shoulder" className="text-[var(--ink-secondary)]">Shoulder angle</label>
+                  <label htmlFor={`${uid}-shoulder`} className="text-[var(--ink-secondary)]">
+                    Shoulder Angle (<span className="font-mono">θ₁</span>)
+                  </label>
                   <span className="font-mono">{shoulderDeg}°</span>
                 </div>
-                <input id="tf-shoulder" type="range" min={-20} max={110} value={shoulderDeg} onChange={(e) => setShoulderDeg(Number(e.target.value))} className="w-full cursor-pointer" />
+                <input
+                  id={`${uid}-shoulder`}
+                  type="range"
+                  min={-20}
+                  max={110}
+                  value={shoulderDeg}
+                  onChange={(e) => setShoulderDeg(Number(e.target.value))}
+                  className="w-full cursor-pointer"
+                />
               </div>
               <div>
                 <div className="flex justify-between">
-                  <label htmlFor="tf-wrist" className="text-[var(--ink-secondary)]">Wrist angle</label>
+                  <label htmlFor={`${uid}-wrist`} className="text-[var(--ink-secondary)]">
+                    Wrist Angle (<span className="font-mono">θ₂</span>)
+                  </label>
                   <span className="font-mono">{wristDeg}°</span>
                 </div>
-                <input id="tf-wrist" type="range" min={-90} max={90} value={wristDeg} onChange={(e) => setWristDeg(Number(e.target.value))} className="w-full cursor-pointer" />
+                <input
+                  id={`${uid}-wrist`}
+                  type="range"
+                  min={-90}
+                  max={90}
+                  value={wristDeg}
+                  onChange={(e) => setWristDeg(Number(e.target.value))}
+                  className="w-full cursor-pointer"
+                />
               </div>
-              <div>
-                <div className="flex justify-between">
-                  <label htmlFor="tf-mugx" className="text-[var(--ink-secondary)]">Mug X on table</label>
-                  <span className="font-mono">{mugX.toFixed(2)} m</span>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <div className="flex justify-between text-[11px]">
+                    <label htmlFor={`${uid}-mugx`} className="text-[var(--ink-secondary)]">
+                      Mug X (<span className="font-mono">m</span>)
+                    </label>
+                    <span className="font-mono">{mugX.toFixed(2)}</span>
+                  </div>
+                  <input
+                    id={`${uid}-mugx`}
+                    type="range"
+                    min={-0.35}
+                    max={0.55}
+                    step={0.05}
+                    value={mugX}
+                    onChange={(e) => setMugX(Number(e.target.value))}
+                    className="w-full cursor-pointer"
+                  />
                 </div>
-                <input id="tf-mugx" type="range" min={-0.35} max={0.55} step={0.05} value={mugX} onChange={(e) => setMugX(Number(e.target.value))} className="w-full cursor-pointer" />
+                <div>
+                  <div className="flex justify-between text-[11px]">
+                    <label htmlFor={`${uid}-mugy`} className="text-[var(--ink-secondary)]">
+                      Mug Y (<span className="font-mono">m</span>)
+                    </label>
+                    <span className="font-mono">{mugY.toFixed(2)}</span>
+                  </div>
+                  <input
+                    id={`${uid}-mugy`}
+                    type="range"
+                    min={0.05}
+                    max={0.45}
+                    step={0.02}
+                    value={mugY}
+                    onChange={(e) => setMugY(Number(e.target.value))}
+                    className="w-full cursor-pointer"
+                  />
+                </div>
               </div>
             </div>
 
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-2.5 font-mono text-[11px]">
-              <div className="text-[10px] text-[var(--ink-muted)] mb-1">
-                {sourceFrame} in {targetFrame} frame
+              <div className="font-sans text-[10.5px] font-medium text-[var(--ink-muted)] mb-0.5">
+                <span className="font-mono text-[var(--ink-primary)]">{sourceFrame}</span> from{" "}
+                <span className="font-mono text-[var(--ink-primary)]">{targetFrame}</span>&apos;s POV
               </div>
-              <div className="text-xs font-semibold text-[var(--ink-primary)] mb-1.5">
+              <div className="text-xs font-semibold text-[var(--ink-primary)] mb-1">
                 ({chain.rel.x.toFixed(2)}, {chain.rel.y.toFixed(2)}) m · {chain.headingDeg}°
               </div>
-              <pre className="text-[10.5px] leading-snug text-[var(--ink-secondary)]">
-                {`[ ${chain.c.toFixed(2).padStart(5)}  ${(-chain.s).toFixed(2).padStart(5)}  ${chain.rel.x.toFixed(2).padStart(5)} ]
+              <div className="text-[10px] text-[var(--ink-muted)] mb-1">
+                [ Rot X | Rot Y | Pos (x,y) ]
+              </div>
+              <pre
+                tabIndex={0}
+                role="region"
+                aria-label="Relative transform 3 by 3 matrix"
+                className="overflow-x-auto text-[10.5px] leading-snug text-[var(--ink-secondary)]"
+              >
+                <code>{`[ ${chain.c.toFixed(2).padStart(5)}  ${(-chain.s).toFixed(2).padStart(5)}  ${chain.rel.x.toFixed(2).padStart(5)} ]
 [ ${chain.s.toFixed(2).padStart(5)}  ${chain.c.toFixed(2).padStart(5)}  ${chain.rel.y.toFixed(2).padStart(5)} ]
-[  0.00   0.00   1.00 ]`}
+[  0.00   0.00   1.00 ]`}</code>
               </pre>
             </div>
           </div>
+
+          <p className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)]/95 px-3 py-2 text-xs text-[var(--ink-secondary)]">
+            <strong className="text-[var(--ink-primary)]">What to notice:</strong> No sensor directly connects{" "}
+            <span className="font-mono">camera</span> to <span className="font-mono">mug</span> — TF climbs{" "}
+            <em>up</em> the tree using inverse steps (<span className="font-mono text-amber-600 dark:text-amber-400">T⁻¹</span>) and{" "}
+            <em>down</em> to the target (<span className="font-mono text-[var(--brand-accent)]">T</span>) automatically.
+          </p>
         </div>
       </div>
     </div>

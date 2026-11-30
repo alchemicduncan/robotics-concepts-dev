@@ -17,7 +17,10 @@ function solveIK(wx: number, wy: number) {
   const minR = Math.abs(L1 - L2) + 0.02;
   const r = Math.max(minR, Math.min(maxR, Math.hypot(wx, wy)));
   const ang = Math.atan2(wy, wx);
-  const cos2 = Math.max(-1, Math.min(1, (r * r - L1 * L1 - L2 * L2) / (2 * L1 * L2)));
+  const cos2 = Math.max(
+    -1,
+    Math.min(1, (r * r - L1 * L1 - L2 * L2) / (2 * L1 * L2))
+  );
   const t2 = -Math.acos(cos2); // elbow-up tabletop reach
   const t1 = ang - Math.atan2(L2 * Math.sin(t2), L1 + L2 * Math.cos(t2));
   return { t1, t2 };
@@ -32,7 +35,11 @@ function forwardFK(t1: number, t2: number) {
   return { elbow, tip, phi: t1 + t2 };
 }
 
-function simulateRollout(mode: ActionSpaceMode, freq: PolicyFreq, tableShift: number) {
+function simulateRollout(
+  mode: ActionSpaceMode,
+  freq: PolicyFreq,
+  tableShift: number
+) {
   const target = { x: NOMINAL_TARGET.x + tableShift, y: NOMINAL_TARGET.y };
   const qStart = solveIK(START_POS.x, START_POS.y);
   const qNominal = solveIK(NOMINAL_TARGET.x, NOMINAL_TARGET.y);
@@ -125,7 +132,10 @@ function simulateRollout(mode: ActionSpaceMode, freq: PolicyFreq, tableShift: nu
   }
 
   const finalPose = forwardFK(t1, t2);
-  const errorMeters = Math.hypot(finalPose.tip.x - target.x, finalPose.tip.y - target.y);
+  const errorMeters = Math.hypot(
+    finalPose.tip.x - target.x,
+    finalPose.tip.y - target.y
+  );
 
   // Measure smoothness from discrete second-differences (jerk proxy) along path
   let accelSum = 0;
@@ -187,27 +197,39 @@ export function ActionSpaceArenaSandbox() {
 
   const modeSummary =
     mode === "joint"
-      ? "Joint Space replays memorized hinge angles [Δθ₁, Δθ₂] from training. When the table shifts, it reaches straight to where the mug used to sit."
+      ? "Joint Angles (Δq) replays memorized hinge angles [Δθ₁, Δθ₂] from training. When someone slides the mug, the arm blindly reaches for the old training spot."
       : mode === "base"
-      ? "Base Frame EEF Δ steers [Δx, Δy] through Course 1 IK. Trajectories stay cleaner in Cartesian space, though world-anchored shifts leave drift."
-      : "Wrist Frame Δ commands motion relative to the gripper's local axes. Even when the table slides, local eye-in-hand cues keep tracking locked onto the mug.";
+      ? "Shoulder-Frame Hand Step (Base Δx, Δy) steers hand steps relative to the fixed robot base via inverse kinematics — straighter paths, though large table shifts still cause drift."
+      : "Gripper-Camera Step (Wrist Δx, Δy) moves relative to what the wrist camera sees right in front of the fingers. Even when the mug slides, local visual feedback locks right onto it!";
 
-  const genScore = Math.max(0, Math.min(100, Math.round(100 - sim.errorCm * 2.5)));
+  const genScore = Math.max(
+    0,
+    Math.min(100, Math.round(100 - sim.errorCm * 2.5))
+  );
 
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-xs">
+      {/* Scenario Banner */}
+      <div className="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/65 px-4 py-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+        <strong className="font-semibold text-[var(--ink-primary)]">
+          Scenario:
+        </strong>{" "}
+        An AI policy learned to grab the mug at its training spot (
+        <span className="font-mono">0.00 m</span>). Now someone slid the mug along the table — which action coordinate system still reaches it cleanly?
+      </div>
+
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
         <div
           role="group"
-          aria-label="Action space mode"
+          aria-label="Action coordinate system"
           className="inline-flex flex-wrap rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
         >
           {(
             [
-              { id: "joint", label: "Joint Space" },
-              { id: "base", label: "Base Frame EEF Δ" },
-              { id: "wrist", label: "Wrist Frame Δ" },
+              { id: "joint", label: "Joint Angles (Δq)" },
+              { id: "base", label: "Shoulder-Frame Hand Step (Base Δx, Δy)" },
+              { id: "wrist", label: "Gripper-Camera Step (Wrist Δx, Δy)" },
             ] as const
           ).map((item) => (
             <button
@@ -226,25 +248,30 @@ export function ActionSpaceArenaSandbox() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
-            aria-label="Policy frequency"
+            aria-label="Policy update rate"
             className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
           >
-            {([10, 50] as const).map((hz) => (
+            {(
+              [
+                { hz: 10 as const, label: "10 Hz (100 ms steps)" },
+                { hz: 50 as const, label: "50 Hz (20 ms smooth steps)" },
+              ]
+            ).map((item) => (
               <button
-                key={hz}
+                key={item.hz}
                 type="button"
-                onClick={() => setFreq(hz)}
-                aria-pressed={freq === hz}
-                className={`rounded-md px-2.5 py-1 font-mono font-medium transition-colors ${
-                  freq === hz
+                onClick={() => setFreq(item.hz)}
+                aria-pressed={freq === item.hz}
+                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                  freq === item.hz
                     ? "bg-[var(--brand-accent)] text-white"
                     : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                 }`}
               >
-                {hz} Hz
+                {item.label}
               </button>
             ))}
           </div>
@@ -268,7 +295,13 @@ export function ActionSpaceArenaSandbox() {
             viewBox="0 0 430 300"
             className="h-[285px] w-full select-none"
             role="img"
-            aria-label="Robot arm rollout comparison across action space representations"
+            aria-label={`Robot arm reaching toward shifted mug using ${
+              mode === "joint"
+                ? "Joint Angles"
+                : mode === "base"
+                ? "Shoulder-Frame Hand Step"
+                : "Gripper-Camera Step"
+            } at ${freq} Hertz, missing by ${sim.errorCm.toFixed(1)} centimeters`}
           >
             {/* Reference grid lines */}
             {[0, 0.5, 1.0, 1.5].map((gx) => {
@@ -337,7 +370,7 @@ export function ActionSpaceArenaSandbox() {
 
             {/* Nominal mug ghost when shifted */}
             {Math.abs(tableShift) > 0.015 && (
-              <g opacity={0.4}>
+              <g opacity={0.45}>
                 <rect
                   x={nomTargetSvg.x - 9}
                   y={nomTargetSvg.y - 10}
@@ -350,21 +383,35 @@ export function ActionSpaceArenaSandbox() {
                   strokeDasharray="3 2"
                 />
                 <text
-                  x={nomTargetSvg.x - 20}
+                  x={nomTargetSvg.x}
                   y={nomTargetSvg.y + 22}
+                  textAnchor="middle"
                   fontSize={9}
                   fill="var(--ink-muted)"
                   className="font-mono"
                 >
-                  Train pos
+                  Training spot
                 </text>
               </g>
             )}
 
             {/* Shifted Target Mug */}
             <g transform={`translate(${targetSvg.x}, ${targetSvg.y})`}>
-              <circle r={16} fill="#f97316" fillOpacity={0.16} stroke="#f97316" strokeWidth={1.4} />
-              <rect x={-8} y={-9} width={16} height={18} rx={3} fill="#f97316" />
+              <circle
+                r={16}
+                fill="#f97316"
+                fillOpacity={0.16}
+                stroke="#f97316"
+                strokeWidth={1.4}
+              />
+              <rect
+                x={-8}
+                y={-9}
+                width={16}
+                height={18}
+                rx={3}
+                fill="#f97316"
+              />
               <text
                 x={12}
                 y={-12}
@@ -416,8 +463,22 @@ export function ActionSpaceArenaSandbox() {
             </text>
 
             {/* Robot Base Frame Axes */}
-            <line x1={baseSvg.x} y1={baseSvg.y} x2={baseSvg.x + 28} y2={baseSvg.y} stroke="var(--axis-x)" strokeWidth={2} />
-            <line x1={baseSvg.x} y1={baseSvg.y} x2={baseSvg.x} y2={baseSvg.y - 28} stroke="var(--axis-y)" strokeWidth={2} />
+            <line
+              x1={baseSvg.x}
+              y1={baseSvg.y}
+              x2={baseSvg.x + 28}
+              y2={baseSvg.y}
+              stroke="var(--axis-x)"
+              strokeWidth={2}
+            />
+            <line
+              x1={baseSvg.x}
+              y1={baseSvg.y}
+              x2={baseSvg.x}
+              y2={baseSvg.y - 28}
+              stroke="var(--axis-y)"
+              strokeWidth={2}
+            />
 
             {/* Robot Arm Links at Final Pose */}
             <line
@@ -440,19 +501,61 @@ export function ActionSpaceArenaSandbox() {
               strokeLinecap="round"
               opacity={0.85}
             />
-            <circle cx={baseSvg.x} cy={baseSvg.y} r={6} fill="var(--surface-card)" stroke="var(--ink-primary)" strokeWidth={2} />
-            <circle cx={elbowSvg.x} cy={elbowSvg.y} r={5} fill="var(--surface-card)" stroke="var(--ink-primary)" strokeWidth={2} />
+            <circle
+              cx={baseSvg.x}
+              cy={baseSvg.y}
+              r={6}
+              fill="var(--surface-card)"
+              stroke="var(--ink-primary)"
+              strokeWidth={2}
+            />
+            <circle
+              cx={elbowSvg.x}
+              cy={elbowSvg.y}
+              r={5}
+              fill="var(--surface-card)"
+              stroke="var(--ink-primary)"
+              strokeWidth={2}
+            />
 
             {/* End-effector + Wrist local axes */}
-            <g transform={`translate(${tipSvg.x}, ${tipSvg.y}) rotate(${((-sim.finalPose.phi * 180) / Math.PI).toFixed(2)})`}>
-              <line x1={0} y1={0} x2={22} y2={0} stroke="var(--axis-x)" strokeWidth={2} />
-              <line x1={0} y1={0} x2={0} y2={-22} stroke="var(--axis-y)" strokeWidth={2} />
-              <circle cx={0} cy={0} r={4.5} fill="var(--brand-accent)" stroke="var(--surface-card)" strokeWidth={1.5} />
+            <g
+              transform={`translate(${tipSvg.x}, ${tipSvg.y}) rotate(${(
+                (-sim.finalPose.phi * 180) /
+                Math.PI
+              ).toFixed(2)})`}
+            >
+              <line
+                x1={0}
+                y1={0}
+                x2={22}
+                y2={0}
+                stroke="var(--axis-x)"
+                strokeWidth={2}
+              />
+              <line
+                x1={0}
+                y1={0}
+                x2={0}
+                y2={-22}
+                stroke="var(--axis-y)"
+                strokeWidth={2}
+              />
+              <circle
+                cx={0}
+                cy={0}
+                r={4.5}
+                fill="var(--brand-accent)"
+                stroke="var(--surface-card)"
+                strokeWidth={1.5}
+              />
             </g>
           </svg>
 
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            Dots show each policy decision step (<span className="font-mono">{freq === 10 ? "100 ms" : "20 ms"}</span> holds). Dashed gray line shows the straight-line reference to the shifted mug.
+            Dots show each AI policy decision (<span className="font-mono">{freq === 10 ? "100 ms" : "20 ms"}</span> apart).{" "}
+            <span className="font-medium text-[var(--ink-secondary)]">10 Hz</span> takes chunky 100 ms jumps, whereas{" "}
+            <span className="font-medium text-[var(--ink-secondary)]">50 Hz</span> updates smoothly every 20 ms.
           </p>
         </div>
 
@@ -461,11 +564,17 @@ export function ActionSpaceArenaSandbox() {
           <div className="space-y-3">
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="asa-shift" className="font-medium text-[var(--ink-primary)]">
-                  Table shift (m)
+                <label
+                  htmlFor="asa-shift"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Slide Mug Along Table (Shift)
                 </label>
                 <span className="font-mono text-[var(--ink-primary)]">
-                  {tableShift >= 0 ? `+${tableShift.toFixed(2)}` : tableShift.toFixed(2)} m
+                  {tableShift >= 0
+                    ? `+${tableShift.toFixed(2)}`
+                    : tableShift.toFixed(2)}{" "}
+                  m
                 </span>
               </div>
               <input
@@ -479,21 +588,23 @@ export function ActionSpaceArenaSandbox() {
                 className="w-full cursor-pointer"
               />
               <div className="mt-0.5 flex justify-between text-[10px] font-mono text-[var(--ink-muted)]">
-                <span>−0.35 m</span>
-                <span>0.00 (train)</span>
-                <span>+0.35 m</span>
+                <span>−0.35 m (left)</span>
+                <span>0.00 m (training spot)</span>
+                <span>+0.35 m (right)</span>
               </div>
             </div>
           </div>
 
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 space-y-2.5">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-              Rollout Diagnostics
+              Reach Accuracy &amp; Smoothness
             </p>
 
             <div className="grid grid-cols-2 gap-2 font-mono text-xs">
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2">
-                <div className="text-[10px] text-[var(--ink-muted)]">Final Target Error</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  Miss Distance (Final Error)
+                </div>
                 <div
                   className="mt-0.5 text-sm font-semibold"
                   style={{
@@ -510,23 +621,29 @@ export function ActionSpaceArenaSandbox() {
               </div>
 
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2">
-                <div className="text-[10px] text-[var(--ink-muted)]">Smoothness Score</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  Motion Smoothness
+                </div>
                 <div className="mt-0.5 text-sm font-semibold text-[var(--brand-accent)]">
                   {sim.smoothness} / 100
                 </div>
               </div>
 
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2">
-                <div className="text-[10px] text-[var(--ink-muted)]">Generalization</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  Shift Adaptation Score
+                </div>
                 <div className="mt-0.5 text-sm font-semibold text-[var(--ink-primary)]">
                   {genScore}%
                 </div>
               </div>
 
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2">
-                <div className="text-[10px] text-[var(--ink-muted)]">Hold Interval Δt</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  Step Interval (Δt)
+                </div>
                 <div className="mt-0.5 text-sm font-semibold text-[var(--ink-primary)]">
-                  {freq === 10 ? "100 ms" : "20 ms"}
+                  {freq === 10 ? "100 ms (10 Hz)" : "20 ms (50 Hz)"}
                 </div>
               </div>
             </div>

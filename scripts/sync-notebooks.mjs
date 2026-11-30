@@ -7,6 +7,17 @@ const NOTEBOOKS_DIR = path.join(ROOT, "notebooks");
 const COLAB_DIR = path.join(NOTEBOOKS_DIR, "colab");
 const PUBLIC_DOWNLOADS = path.join(ROOT, "public", "downloads", "notebooks");
 
+const COLAB_BOOTSTRAP_SOURCE = [
+  "# Google Colab setup: install marimo so interactive UI sliders & markdown helpers work out of the box\n",
+  "import sys\n",
+  'if "google.colab" in sys.modules:\n',
+  "    import subprocess\n",
+  '    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "marimo"])\n',
+];
+
+const COLAB_USAGE_CALLOUT =
+  "\n\n> **Running in Google Colab?** Press `Shift + Enter` to run each cell from top to bottom. In Colab, sliders do not auto-run cells below them — after moving a slider, re-run the plotting cell below it to refresh the chart (or use **Run in Browser** on the lesson page for live reactive sliders).";
+
 function findCourseNotebooks() {
   if (!fs.existsSync(NOTEBOOKS_DIR)) return [];
   const entries = fs.readdirSync(NOTEBOOKS_DIR, { withFileTypes: true });
@@ -50,6 +61,39 @@ function runMarimo(args) {
   );
 }
 
+function injectColabFriendliness(parsed, stem) {
+  // 1. Prepend a Colab marimo-install bootstrap cell so Cell 1 never crashes with ModuleNotFoundError
+  const alreadyHasBootstrap = parsed.cells.some(
+    (c) =>
+      c.cell_type === "code" &&
+      (Array.isArray(c.source) ? c.source.join("") : String(c.source || "")).includes(
+        '"google.colab" in sys.modules'
+      )
+  );
+
+  if (!alreadyHasBootstrap) {
+    parsed.cells.unshift({
+      cell_type: "code",
+      execution_count: null,
+      id: `${stem.slice(0, 24)}-colab-setup`,
+      metadata: {},
+      outputs: [],
+      source: COLAB_BOOTSTRAP_SOURCE,
+    });
+  }
+
+  // 2. Append a clear Colab execution hint to the first markdown cell
+  const firstMd = parsed.cells.find((c) => c.cell_type === "markdown");
+  if (firstMd) {
+    const text = Array.isArray(firstMd.source)
+      ? firstMd.source.join("")
+      : String(firstMd.source || "");
+    if (!text.includes("Running in Google Colab?")) {
+      firstMd.source = [text.trimEnd() + COLAB_USAGE_CALLOUT + "\n"];
+    }
+  }
+}
+
 function main() {
   const notebooks = findCourseNotebooks();
   if (notebooks.length === 0) {
@@ -72,6 +116,9 @@ function main() {
       throw new Error(`Exported notebook ${nb.relIpynb} has no cells`);
     }
 
+    injectColabFriendliness(parsed, nb.stem);
+    fs.writeFileSync(nb.colabAbs, JSON.stringify(parsed, null, 2) + "\n", "utf8");
+
     const publicPy = path.join(PUBLIC_DOWNLOADS, nb.courseFolder, nb.fileName);
     const publicIpynb = path.join(
       PUBLIC_DOWNLOADS,
@@ -86,7 +133,7 @@ function main() {
   }
 
   console.log(
-    `Successfully checked, exported, and staged ${notebooks.length} companion notebook(s).`
+    `Successfully checked, exported (with Colab setup), and staged ${notebooks.length} companion notebook(s).`
   );
 }
 

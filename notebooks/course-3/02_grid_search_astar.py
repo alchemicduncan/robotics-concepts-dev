@@ -29,7 +29,13 @@ def _(mo):
     mo.md(r"""
     # Module 3.2: Grid Search and Graph Planning (BFS, Dijkstra, A*)
 
-    Once a 2D map is sliced into an occupancy grid, graph search algorithms find collision-free paths from **Start** to **Goal**. Compare how **BFS**, **Dijkstra** (with obstacle-clearance costmap penalties), and **A\*** explore the exact same maze.
+    Once a 2D map is sliced into an occupancy grid, graph search algorithms find collision-free paths from **Start** to **Goal**. Compare how **BFS** (*Breadth-First Search*), **Dijkstra** (lowest cumulative cost `g` with obstacle-clearance costmap penalties), and **A\*** (`f = g + w * h`, adding Euclidean distance-to-goal heuristic `h`) explore the exact same maze.
+
+    ### Python & NumPy Decoder
+    - **`collections.deque` (for BFS):** A fast `O(1)` **FIFO** (*First-In, First-Out*) double-ended queue. `q.popleft()` removes the oldest item in constant time, whereas `list.pop(0)` in Python shifts every remaining element in `O(N)`!
+    - **`heapq` (for Dijkstra & A\*):** Python's **min-heap priority queue** on a standard list. Pushing `(f_score, g_score, cell)` with `heapq.heappush` and popping with `heapq.heappop` always hands back the frontier cell with the **smallest `f_score`** in `O(log N)` time!
+    - **2D slice assignment `grid[3:11, 11] = True`:** Paints a vertical wall across rows `3..10` at column `11` in one line.
+    - **Diagonal corner-cutting guard:** `if dr != 0 and dc != 0 and (grid[r, nc] or grid[nr, c]): continue` blocks diagonal steps from squeezing through the zero-width crack between two kitty-corner wall cells.
     """)
     return
 
@@ -73,6 +79,7 @@ def _(deque, heapq, np):
         """Run BFS, Dijkstra, or A* on an 8-connected occupancy grid."""
         rows, cols = grid.shape
         costmap = build_costmap(grid)
+        # 4 cardinal steps (cost 1.0) + 4 diagonal steps (cost sqrt(2) ≈ 1.414)
         neighbors = [
             (0, 1, 1.0), (0, -1, 1.0), (1, 0, 1.0), (-1, 0, 1.0),
             (1, 1, np.sqrt(2.0)), (1, -1, np.sqrt(2.0)),
@@ -82,6 +89,7 @@ def _(deque, heapq, np):
         parent = {}
 
         if algo == "BFS":
+            # deque gives O(1) FIFO .popleft() so BFS expands strictly layer-by-layer (hop count)
             q = deque([start])
             seen = {start}
             while q:
@@ -102,6 +110,7 @@ def _(deque, heapq, np):
                         parent[nxt] = curr
                         q.append(nxt)
         else:
+            # heapq min-heap orders tuples by first element: f = g + weight * h (h=0 for Dijkstra)
             g_score = {start: 0.0}
             h0 = float(np.hypot(goal[0] - start[0], goal[1] - start[1])) if algo == "A*" else 0.0
             pq = [(heuristic_weight * h0, 0.0, start)]
@@ -201,8 +210,14 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **Greedy vs. Admissible A\*:** On `"u-trap"`, compare `heuristic_weight=1.0` against `heuristic_weight=2.5`. Which explores fewer cells, and does the path length stay optimal?
-    2. **Benchmark all three planners:** Run `BFS`, `Dijkstra`, and `A*` in the cell below and print a compact comparison table of `explored` vs `path_len`.
+    1. **Benchmark all three planners:** Run `BFS`, `Dijkstra`, and `A*` in the cell below and compare `explored` cells vs `path_len` (notice how `Dijkstra` and `A*` swing slightly wider around walls to avoid the `wall_penalty` costmap!).
+    2. **Greedy vs. Admissible A\*:** On `"narrow-gap"` or `"u-trap"`, compare `heuristic_weight=1.0` (admissible, guaranteed cost-optimal) against `heuristic_weight=2.5` (weighted/greedy A\*). How many fewer cells does weighted A\* expand, and does the path length change?
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    Call `search_grid(_grid_gap, _s_gap, _g_gap, algo="A*", heuristic_weight=_w)` in a loop over `_w in [1.0, 2.5]`. When `heuristic_weight > 1.0`, the heuristic is *inadmissible* (it overestimates remaining cost), trading strict optimality for faster, greedier goal-seeking!
+    </details>
     """)
     return
 
@@ -210,10 +225,21 @@ def _(mo):
 @app.cell
 def _(make_map, search_grid):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked benchmark across BFS, Dijkstra, and A* ---
     _grid_ex, _s_ex, _g_ex = make_map("u-trap")
+    print("[Ex 1] Planner comparison on 'u-trap':")
     for _name in ("BFS", "Dijkstra", "A*"):
         _exp, _p, _len = search_grid(_grid_ex, _s_ex, _g_ex, algo=_name)
-        print(f"{_name:10s} | explored = {len(_exp):3d} cells | path length = {_len:.2f} m")
+        print(f"  {_name:10s} | explored = {len(_exp):3d} cells | path length = {_len:.2f} m")
+
+    # --- Exercise 2: Admissible (w=1.0) vs. Greedy/Weighted (w=2.5) A* ---
+    _preset_ex2 = "narrow-gap"  # Try "u-trap" or "open" too!
+    _grid_gap, _s_gap, _g_gap = make_map(_preset_ex2)
+    print(f"\n[Ex 2] Weighted A* trade-off on '{_preset_ex2}':")
+    for _w in (1.0, 2.5):
+        _exp_w, _p_w, _len_w = search_grid(_grid_gap, _s_gap, _g_gap, algo="A*", heuristic_weight=_w)
+        assert len(_p_w) > 0
+        print(f"  weight = {_w:.1f} | explored = {len(_exp_w):3d} cells | path length = {_len_w:.2f} m")
     return
 
 

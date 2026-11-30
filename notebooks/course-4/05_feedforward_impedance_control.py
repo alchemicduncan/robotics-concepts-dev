@@ -27,13 +27,23 @@ def _(mo):
     mo.md(r"""
     # Module 4.5: Feedforward & Compliant Impedance Control
 
-    Instead of fighting physical surfaces with stiff high-gain position servos, we combine **gravity compensation feedforward** with a **virtual spring-damper** ($F = K(x_{\text{target}} - x) - B\dot{x}$) so the robot touches walls gently and safely.
+    Instead of fighting physical surfaces with stiff high-gain position servos, **Task-Space Impedance Control** combines **gravity compensation feedforward** $g(q)$ with a **virtual Cartesian spring-damper** ($F_{\text{spring}} = K(x_{\text{target}} - x) - B\dot{x}$) so the robot touches walls gently and safely.
+
+    ### Python & NumPy Decoder
+    - **Virtual spring-damper `F_spring = K * (target_x - x) - B * v`:** Programs the gripper to behave like a soft mechanical spring of stiffness `K` (`N/m`) and damper `B` (`N·s/m`). If a wall blocks the hand `5 cm` (`0.05 m`) short of `target_x` with `K = 220 N/m`, the steady push force is simply `220 * 0.05 = 11 N` instead of saturating the motors!
+    - **How do real robot joints render `F_spring`? (`tau = J.T @ F_spring + g(q)`):** On an articulated arm, we multiply the transposed velocity Jacobian `J.T` by the 2D/3D virtual hand force (`J.T @ F_spring`, static force duality from Module 2.5!) and add `g(q)` (gravity feedforward from Module 4.4) so the links float weightlessly while the hand feels compliant!
+    - **Critical damping `B_crit = 2 * np.sqrt(K * m_eff)`:** The exact damping threshold where an impacting spring settles onto the wall without bouncing.
     """)
     return
 
 
 @app.cell
 def _(np):
+    def task_space_impedance_torques(J, pos_err_xy, vel_xy, g_vec, K=220.0, B=28.0):
+        """Map a 2D virtual spring-damper at the hand into joint motor torques: tau = J.T @ F_spring + g(q)."""
+        F_spring = K * np.asarray(pos_err_xy, dtype=float) - B * np.asarray(vel_xy, dtype=float)
+        return J.T @ F_spring + np.asarray(g_vec, dtype=float), F_spring
+
     def simulate_wall_contact(
         mode="compliant",
         wall_x=0.55,
@@ -76,7 +86,7 @@ def _(np):
 
         return times, x_hist, f_contact_hist
 
-    return (simulate_wall_contact,)
+    return simulate_wall_contact, task_space_impedance_torques
 
 
 @app.cell
@@ -141,18 +151,32 @@ def _(mo):
     ## Try this on your own
 
     1. **Critical damping tuning:** For `m_eff = 1.6 kg` and `stiffness_k = 220 N/m`, compute the critical damping $B_{\text{crit}} = 2 \sqrt{K m_{\text{eff}}}$ and test `damping_b = 5` vs. `B_crit` in `simulate_wall_contact`.
-    2. **Force vs. stiffness sweep:** With `wall_x = 0.54` (6 cm deflection), sweep `stiffness_k` from `50` to `800` N/m and plot steady-state contact force.
+    2. **Joint-torque mapping (`tau = J.T @ F_spring + g(q)`):** Use `task_space_impedance_torques` in the sandbox below to compute the exact `[τ₁, τ₂]` motor torques when a 2-link arm's hand is deflected `5 cm` short of its X target (`pos_err_xy = [0.05, 0.0]`), and verify how steady contact force scales linearly with `K`!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    At rest (`vel_xy = [0, 0]`), `F_spring = [K * 0.05, 0.0]`. Multiplying `J.T @ F_spring` converts that gentle `11 N` horizontal push into shoulder and elbow torques `[τ₁, τ₂]`, and adding `g_vec` keeps the arm from sagging under its own weight!
+    </details>
     """)
     return
 
 
 @app.cell
-def _(np, plt, simulate_wall_contact):
+def _(np, plt, simulate_wall_contact, task_space_impedance_torques):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked critical damping bounce comparison ---
     _b_crit = 2.0 * np.sqrt(220.0 * 1.6)
     _t_e, _, _f_under = simulate_wall_contact(mode="compliant", wall_x=0.55, stiffness_k=220, damping_b=5.0)
     _, _, _f_crit = simulate_wall_contact(mode="compliant", wall_x=0.55, stiffness_k=220, damping_b=float(_b_crit))
-    print(f"Critical damping B_crit = {_b_crit:.1f} N·s/m | Peak force underdamped: {np.max(_f_under):.1f} N vs critically damped: {np.max(_f_crit):.1f} N")
+    print(f"[Ex 1] Critical damping B_crit = {_b_crit:.1f} N·s/m | Peak force underdamped: {np.max(_f_under):.1f} N vs critically damped: {np.max(_f_crit):.1f} N")
+
+    # --- Exercise 2: Task-space impedance joint torques tau = J.T @ F_spring + g(q) ---
+    _J_demo = np.array([[-0.82, -0.45], [0.91, 0.38]])  # 2x2 planar Jacobian at a bent arm pose
+    _g_demo = np.array([14.2, 3.8])                     # Gravity feedforward torques g(q) (N·m)
+    _tau_imp, _F_sp = task_space_impedance_torques(_J_demo, pos_err_xy=[0.05, 0.0], vel_xy=[0.0, 0.0], g_vec=_g_demo, K=220.0, B=28.0)
+    assert np.isclose(_F_sp[0], 11.0)
+    print(f"[Ex 2] Hand spring force F_spring = {_F_sp.round(2)} N -> Motor torques τ = J.T @ F_spring + g(q) = {_tau_imp.round(2)} N·m")
 
     _fig_ex, _ax_ex = plt.subplots(figsize=(6.5, 3.2))
     _ax_ex.plot(_t_e, _f_under, color="#dc2626", lw=1.8, label="Underdamped (B = 5)")

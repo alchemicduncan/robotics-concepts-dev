@@ -2,106 +2,154 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  COURSES,
-  RUNTIME_META,
-  getAllSandboxes,
-  type SandboxRuntime,
-} from "@/data/curriculum";
+import { ArrowRight, Search } from "lucide-react";
+import { COURSES, getAllSandboxes } from "@/data/curriculum";
 import { SandboxHost } from "@/components/SandboxHost";
-
-const RUNTIME_FILTERS: Array<{ id: "all" | SandboxRuntime; label: string }> = [
-  { id: "all", label: "All runtimes" },
-  { id: "native-canvas", label: RUNTIME_META["native-canvas"].shortLabel },
-  { id: "marimo", label: RUNTIME_META.marimo.shortLabel },
-  { id: "threejs", label: RUNTIME_META.threejs.shortLabel },
-  { id: "mujoco-wasm", label: RUNTIME_META["mujoco-wasm"].shortLabel },
-];
 
 export function SandboxDirectoryClient() {
   const allSandboxes = useMemo(() => getAllSandboxes(), []);
-  const [runtimeFilter, setRuntimeFilter] = useState<"all" | SandboxRuntime>(
-    "all"
-  );
   const [courseFilter, setCourseFilter] = useState<number | "all">("all");
+  const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
     return allSandboxes.filter((sb) => {
-      if (runtimeFilter !== "all" && sb.runtime !== runtimeFilter) return false;
-      if (courseFilter !== "all" && sb.courseNumber !== courseFilter)
+      if (courseFilter !== "all" && sb.courseNumber !== courseFilter) {
         return false;
-      return true;
+      }
+      if (!q) return true;
+      const haystack = [
+        sb.title,
+        sb.shortTitle,
+        sb.description,
+        ...sb.controls,
+        ...sb.outputs,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
     });
-  }, [allSandboxes, runtimeFilter, courseFilter]);
+  }, [allSandboxes, courseFilter, query]);
 
   return (
     <div className="mt-8 space-y-6">
-      {/* Filter Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by runtime">
-          {RUNTIME_FILTERS.map((opt) => (
+      {/* Topic & Keyword Search Landmark (per modern-web-guidance: html) */}
+      <search
+        aria-label="Filter interactive sandboxes by course or topic"
+        className="space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4"
+      >
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter by course topic"
+        >
+          <button
+            type="button"
+            onClick={() => setCourseFilter("all")}
+            aria-pressed={courseFilter === "all"}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              courseFilter === "all"
+                ? "bg-[var(--brand-accent)] text-white"
+                : "bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            All 6 courses
+          </button>
+          {COURSES.map((c) => (
             <button
-              key={opt.id}
+              key={c.id}
               type="button"
-              onClick={() => setRuntimeFilter(opt.id)}
-              aria-pressed={runtimeFilter === opt.id}
+              onClick={() => setCourseFilter(c.number)}
+              aria-pressed={courseFilter === c.number}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                runtimeFilter === opt.id
+                courseFilter === c.number
                   ? "bg-[var(--brand-accent)] text-white"
                   : "bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               }`}
             >
-              {opt.label}
+              {c.number} · {c.shortTitle}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <label htmlFor="course-filter" className="text-[var(--ink-muted)]">
-            Course:
-          </label>
-          <select
-            id="course-filter"
-            value={courseFilter}
-            onChange={(e) =>
-              setCourseFilter(
-                e.target.value === "all" ? "all" : Number(e.target.value)
-              )
-            }
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
-          >
-            <option value="all">All 6 courses</option>
-            {COURSES.map((c) => (
-              <option key={c.id} value={c.number}>
-                Course {c.number}: {c.shortTitle}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[220px] max-w-md">
+            <label htmlFor="sandbox-topic-search" className="visually-hidden">
+              Search sandboxes by concept (for example: IK, PID, Kalman, A*, reward)
+            </label>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]"
+            />
+            <input
+              id="sandbox-topic-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search concepts (e.g., frames, IK, A*, PID, Kalman, reward)…"
+              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] py-1.5 pl-8 pr-3 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+            />
+          </div>
 
-      <p className="text-xs text-[var(--ink-muted)]">
-        Showing <strong className="text-[var(--ink-primary)]">{filtered.length}</strong>{" "}
-        of {allSandboxes.length} interactive sandboxes
-      </p>
+          <p className="text-xs text-[var(--ink-muted)]" role="status" aria-live="polite">
+            Showing{" "}
+            <strong className="text-[var(--ink-primary)]">
+              {filtered.length}
+            </strong>{" "}
+            of {allSandboxes.length} interactive labs
+          </p>
+        </div>
+      </search>
 
       {/* Sandbox List */}
-      <div className="space-y-6">
-        {filtered.map((sb) => (
-          <div key={sb.id} className="space-y-2">
-            <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-              <Link
-                href={`/courses/${sb.courseSlug}`}
-                className="font-mono hover:text-[var(--brand-accent)] hover:underline"
-              >
-                Course 0{sb.courseNumber} · Module {sb.courseNumber}.
-                {sb.moduleNumber}
-              </Link>
-            </div>
-            <SandboxHost sandbox={sb} />
-          </div>
-        ))}
-      </div>
+      {filtered.length === 0 ? (
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-8 text-center text-sm text-[var(--ink-secondary)]">
+          No interactive labs matched{" "}
+          <strong className="text-[var(--ink-primary)]">&ldquo;{query}&rdquo;</strong>.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setCourseFilter("all");
+            }}
+            className="font-medium text-[var(--brand-accent)] underline"
+          >
+            Reset filters
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {filtered.map((sb) => {
+            const course = COURSES.find((c) => c.number === sb.courseNumber);
+            const mod = course?.modules.find(
+              (m) => m.number === sb.moduleNumber
+            );
+            const lessonHref =
+              course && mod
+                ? `/courses/${course.slug}/${mod.slug}`
+                : `/courses/${sb.courseSlug}`;
+
+            return (
+              <div key={sb.id} className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+                  <span className="font-mono">
+                    Course 0{sb.courseNumber} · Module {sb.courseNumber}.
+                    {sb.moduleNumber}
+                  </span>
+                  <Link
+                    href={lessonHref}
+                    className="inline-flex items-center gap-1 font-medium text-[var(--brand-accent)] hover:underline"
+                  >
+                    Read full lesson &amp; analogies
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+                <SandboxHost sandbox={sb} showDescription />
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

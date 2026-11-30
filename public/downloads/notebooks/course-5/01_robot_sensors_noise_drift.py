@@ -29,7 +29,12 @@ def _(mo):
 
     Welcome to the companion Python notebook for **Module 5.1**.
 
-    In the browser sandbox, you saw how a small wheel radius error or gyroscope bias bends a closed loop out of shape. Here you can inspect the exact dead-reckoning integrator in NumPy and compare **wheel odometry drift** against **accelerometer double-integration drift**.
+    In the browser sandbox, you saw how a small wheel radius error or **IMU** (*Inertial Measurement Unit* — gyroscope + accelerometer) bias bends a closed loop out of shape. Here you can inspect the exact **dead-reckoning** integrator in NumPy and compare **wheel odometry drift** against **accelerometer double-integration drift**.
+
+    ### Python & NumPy Decoder
+    - **`np.cumsum(arr) * dt` (Discrete Integration):** `np.cumsum([a0, a1, a2])` returns the running sum `[a0, a0+a1, a0+a1+a2]`. Applying `cumsum` once turns acceleration into velocity (`vel`), and applying it a *second* time turns velocity into position (`pos`) — turning a tiny constant `accel_bias` $b$ into quadratic drift $\frac{1}{2} b t^2$!
+    - **Angle wrapping `(rad + np.pi) % (2.0 * np.pi) - np.pi`:** Keeps headings inside `[-π, π)`. Remember: Python's `%` wraps negative numbers into `[0, 2π)` (unlike JS/TypeScript `%`, which keeps the negative sign!).
+    - **`rng.normal(0.0, std)`:** Draws zero-mean Gaussian white noise with standard deviation `std`. Zero-mean noise partially cancels over time ($\propto \sqrt{t}$), whereas a constant sensor **bias** adds up relentlessly ($\propto t$ or $t^2$)!
     """)
     return
 
@@ -195,7 +200,13 @@ def _(mo):
     ## Try this on your own
 
     1. **Accelerometer double-integration check:** Run `simulate_imu_double_integration(accel_bias=0.05)` in the cell below (imagine a tiny 0.5% gravity tilt error on a stationary robot). How many meters does the estimate drift in just 15 seconds?
-    2. **Noise vs. Bias experiment:** Set `gyro_bias_deg=0.0` and `slip_pct=0.0` in `simulate_dead_reckoning`, then run 20 random seeds with `noise_scale=0.5`. Compute the average final drift and compare it against a tiny `gyro_bias_deg=0.5` with zero noise. Which hurts more?
+    2. **Noise vs. Bias experiment:** Compare the average final drift of 20 noisy zero-bias runs (`gyro_bias_deg=0.0, noise_scale=0.5`) against a single run with a tiny `gyro_bias_deg=0.5` and zero noise. Try doubling `duration` in `simulate_imu_double_integration` from `15.0` to `30.0 s` — does the drift double or **quadruple**?
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    Because position error from a constant accelerometer bias follows $\frac{1}{2} b t^2$, doubling `duration` from `15 s` (`5.62 m`) to `30 s` multiplies drift by $2^2 = 4\times$ (`~22.5 m`)! Meanwhile, random zero-mean step noise grows like a random walk ($\propto \sqrt{N}$), which is why uncalibrated bias hurts far more than white noise on long runs.
+    </details>
     """)
     return
 
@@ -203,16 +214,20 @@ def _(mo):
 @app.cell
 def _(np, plt, simulate_dead_reckoning, simulate_imu_double_integration):
     # Exercise sandbox — edit and run this cell!
-    _t, _pos_drift, _analytic = simulate_imu_double_integration(accel_bias=0.05, duration=15.0)
-    print(f"Stationary IMU drift after 15 s (bias=0.05 m/s^2): {_pos_drift[-1]:.2f} m (analytic 1/2 b t^2 = {_analytic[-1]:.2f} m)")
+    # --- Exercise 1: Worked stationary IMU double-integration drift ---
+    _imu_duration = 15.0  # Try changing 15.0 -> 30.0 to see quadratic 4x growth!
+    _t, _pos_drift, _analytic = simulate_imu_double_integration(accel_bias=0.05, duration=_imu_duration)
+    print(f"[Ex 1] Stationary IMU drift after {_imu_duration:.0f} s (bias=0.05 m/s²): {_pos_drift[-1]:.2f} m (analytic 0.5*b*t² = {_analytic[-1]:.2f} m)")
 
+    # --- Exercise 2: Zero-mean white noise vs. systematic gyro bias ---
     _zero_bias_drifts = [
         simulate_dead_reckoning("square", slip_pct=0.0, gyro_bias_deg=0.0, noise_scale=0.5, seed=_s)[3][-1]
         for _s in range(20)
     ]
     _pure_bias_drift = simulate_dead_reckoning("square", slip_pct=0.0, gyro_bias_deg=0.5, noise_scale=0.0)[3][-1]
-    print(f"Mean zero-bias noisy drift (20 trials): {np.mean(_zero_bias_drifts):.2f} m")
-    print(f"Pure 0.5 deg/s bias drift (zero noise): {_pure_bias_drift:.2f} m")
+    assert _pure_bias_drift > float(np.mean(_zero_bias_drifts))
+    print(f"[Ex 2] Mean zero-bias noisy drift (20 trials): {np.mean(_zero_bias_drifts):.2f} m")
+    print(f"[Ex 2] Pure 0.5 deg/s bias drift (zero noise): {_pure_bias_drift:.2f} m")
 
     _fig_ex, _ax_ex = plt.subplots(figsize=(6, 3.6))
     _ax_ex.plot(_t, _pos_drift, lw=2, color="#7c3aed", label="Integrated noisy accel")

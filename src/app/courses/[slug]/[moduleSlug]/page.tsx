@@ -7,6 +7,7 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Code2,
   FileCode2,
   Sparkles,
 } from "lucide-react";
@@ -16,11 +17,13 @@ import {
   getSandboxById,
 } from "@/data/curriculum";
 import { getLessonByModuleId } from "@/data/lessons";
+import type { LessonSection } from "@/data/lessonTypes";
 import { SandboxHost } from "@/components/SandboxHost";
 import { SidebarModuleList } from "@/components/SidebarModuleList";
 import { ModuleCompletionBar } from "@/components/ModuleCompletionBar";
 import { QuickCheckCard } from "@/components/QuickCheckCard";
 import { CompanionNotebookCard } from "@/components/CompanionNotebookCard";
+import { InlineFormattedText } from "@/components/InlineFormattedText";
 import { absoluteUrl, markdownAlternates, withBasePath } from "@/lib/site";
 
 export function generateStaticParams() {
@@ -64,6 +67,73 @@ export default function ModuleLessonPage({
     >
       <ModuleLessonContent params={params} />
     </Suspense>
+  );
+}
+
+function LessonSectionBlock({
+  sec,
+  sectionKey,
+}: {
+  sec: LessonSection;
+  sectionKey: string;
+}) {
+  const codeCaptionId = `${sectionKey}-code-caption`;
+  return (
+    <section className="space-y-3.5">
+      <h2 className="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+        <InlineFormattedText text={sec.heading} />
+      </h2>
+      {sec.paragraphs.map((p, idx) => (
+        <p
+          key={`${sectionKey}-p-${idx}`}
+          className="text-base leading-relaxed text-[var(--ink-secondary)]"
+        >
+          <InlineFormattedText text={p} />
+        </p>
+      ))}
+      {sec.bullets && (
+        <ul className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 text-sm leading-relaxed text-[var(--ink-secondary)]">
+          {sec.bullets.map((b, idx) => (
+            <li key={`${sectionKey}-b-${idx}`} className="flex items-start gap-2.5">
+              <span
+                aria-hidden="true"
+                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-accent)]"
+              />
+              <span>
+                <InlineFormattedText text={b} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {sec.codeSnippet && (
+        <figure className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-code)]">
+          <figcaption
+            id={codeCaptionId}
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2 text-xs text-[var(--ink-secondary)]"
+          >
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+              <Code2
+                className="h-3.5 w-3.5 text-[var(--brand-accent)]"
+                aria-hidden="true"
+              />
+              <InlineFormattedText text={sec.codeSnippet.caption} />
+            </span>
+            <span className="rounded bg-[var(--surface-card)] px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+              {sec.codeSnippet.language}
+            </span>
+          </figcaption>
+          <pre
+            role="region"
+            aria-labelledby={codeCaptionId}
+            tabIndex={0}
+            className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[var(--ink-primary)] sm:text-[13px]"
+          >
+            <code>{sec.codeSnippet.code}</code>
+          </pre>
+        </figure>
+      )}
+    </section>
   );
 }
 
@@ -158,7 +228,7 @@ async function ModuleLessonContent({
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
                   MODULE {course.number}.{mod.number}
-                  {lesson ? ` · ${lesson.readTime.toUpperCase()}` : " · LESSON SCAFFOLD"}
+                  {lesson ? ` · ${lesson.readTime.toUpperCase()}` : ""}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -184,7 +254,7 @@ async function ModuleLessonContent({
               {mod.title}
             </h1>
             <p className="text-base leading-relaxed text-[var(--ink-secondary)]">
-              {lesson ? lesson.intro : mod.summary}
+              <InlineFormattedText text={lesson ? lesson.intro : mod.summary} />
             </p>
           </header>
 
@@ -218,34 +288,13 @@ async function ModuleLessonContent({
           {lesson ? (
             <>
               {/* Visual Intuition Sections Before Sandbox */}
-              <div className="space-y-6">
-                {lesson.sectionsBeforeSandbox.map((sec) => (
-                  <section key={sec.heading} className="space-y-3">
-                    <h2 className="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
-                      {sec.heading}
-                    </h2>
-                    {sec.paragraphs.map((p) => (
-                      <p
-                        key={p}
-                        className="text-base leading-relaxed text-[var(--ink-secondary)]"
-                      >
-                        {p}
-                      </p>
-                    ))}
-                    {sec.bullets && (
-                      <ul className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                        {sec.bullets.map((b) => (
-                          <li key={b} className="flex items-start gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-accent)]"
-                            />
-                            <span>{b}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
+              <div className="space-y-7">
+                {lesson.sectionsBeforeSandbox.map((sec, idx) => (
+                  <LessonSectionBlock
+                    key={`${mod.id}-before-${idx}`}
+                    sec={sec}
+                    sectionKey={`${mod.id}-before-${idx}`}
+                  />
                 ))}
               </div>
 
@@ -256,9 +305,9 @@ async function ModuleLessonContent({
                     <strong className="mr-1.5 font-semibold text-[var(--brand-accent)]">
                       Try it yourself:
                     </strong>
-                    {lesson.sandboxPrompt}
+                    <InlineFormattedText text={lesson.sandboxPrompt} />
                   </div>
-                  <h2 id="sandbox-slot-heading" className="sr-only">
+                  <h2 id="sandbox-slot-heading" className="visually-hidden">
                     Interactive lab
                   </h2>
                   <SandboxHost sandbox={linkedSandbox} />
@@ -268,7 +317,7 @@ async function ModuleLessonContent({
                   <strong className="mr-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
                     Hands-on Python lab:
                   </strong>
-                  {lesson.sandboxPrompt}{" "}
+                  <InlineFormattedText text={lesson.sandboxPrompt} />{" "}
                   <a
                     href="#companion-notebook"
                     className="font-semibold text-emerald-700 underline hover:opacity-85 dark:text-emerald-300"
@@ -279,36 +328,51 @@ async function ModuleLessonContent({
               )}
 
               {/* Deeper Walkthrough After Sandbox */}
-              <div className="space-y-6">
-                {lesson.sectionsAfterSandbox.map((sec) => (
-                  <section key={sec.heading} className="space-y-3">
-                    <h2 className="text-xl font-bold tracking-tight text-[var(--ink-primary)]">
-                      {sec.heading}
-                    </h2>
-                    {sec.paragraphs.map((p) => (
-                      <p
-                        key={p}
-                        className="text-base leading-relaxed text-[var(--ink-secondary)]"
-                      >
-                        {p}
-                      </p>
-                    ))}
-                  </section>
+              <div className="space-y-7">
+                {lesson.sectionsAfterSandbox.map((sec, idx) => (
+                  <LessonSectionBlock
+                    key={`${mod.id}-after-${idx}`}
+                    sec={sec}
+                    sectionKey={`${mod.id}-after-${idx}`}
+                  />
                 ))}
               </div>
 
-              {/* Compact Math Takeaway */}
+              {/* Compact Math Takeaway with Symbol-by-Symbol Decoder */}
               {lesson.mathTakeaway && (
-                <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-code)] p-5 space-y-2">
+                <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-code)] p-5 space-y-3">
                   <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                    {lesson.mathTakeaway.title}
+                    <InlineFormattedText text={lesson.mathTakeaway.title} />
                   </h2>
                   <p className="overflow-x-auto rounded-lg bg-[var(--surface-card)] px-3.5 py-2.5 font-mono text-xs font-semibold text-[var(--ink-primary)] sm:text-sm">
                     {lesson.mathTakeaway.formula}
                   </p>
                   <p className="text-xs leading-relaxed text-[var(--ink-secondary)] sm:text-sm">
-                    {lesson.mathTakeaway.explanation}
+                    <InlineFormattedText text={lesson.mathTakeaway.explanation} />
                   </p>
+                  {lesson.mathTakeaway.symbolTable &&
+                    lesson.mathTakeaway.symbolTable.length > 0 && (
+                      <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5">
+                        <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                          Symbol decoder (plain English)
+                        </p>
+                        <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+                          {lesson.mathTakeaway.symbolTable.map((entry) => (
+                            <div
+                              key={entry.symbol}
+                              className="flex items-baseline gap-2"
+                            >
+                              <dt className="shrink-0 rounded bg-[var(--surface-code)] px-1.5 py-0.5 font-mono font-semibold text-[var(--ink-primary)]">
+                                {entry.symbol}
+                              </dt>
+                              <dd className="leading-relaxed text-[var(--ink-secondary)]">
+                                <InlineFormattedText text={entry.meaning} />
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    )}
                 </section>
               )}
 
@@ -324,51 +388,12 @@ async function ModuleLessonContent({
                   />
                   <span>Where you&apos;ll see this in modern robotics</span>
                 </div>
-                <p>{lesson.modernRoboticsNote}</p>
+                <p>
+                  <InlineFormattedText text={lesson.modernRoboticsNote} />
+                </p>
               </div>
             </>
-          ) : (
-            <>
-              {/* Embedded Interactive Sandbox Slot for unauthored courses */}
-              {linkedSandbox && (
-                <section aria-labelledby="sandbox-slot-heading" className="space-y-3">
-                  <h2
-                    id="sandbox-slot-heading"
-                    className="text-lg font-bold text-[var(--ink-primary)]"
-                  >
-                    Interactive lab
-                  </h2>
-                  <SandboxHost sandbox={linkedSandbox} />
-                </section>
-              )}
-
-              {/* Narrative Lesson Content Placeholder */}
-              <section
-                aria-labelledby="lesson-outline-heading"
-                className="space-y-4 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-card)]/70 p-6"
-              >
-                <h2
-                  id="lesson-outline-heading"
-                  className="text-sm font-semibold text-[var(--ink-primary)]"
-                >
-                  Lesson prose &amp; visual walkthrough slot (coming next)
-                </h2>
-                <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                  This is where the step-by-step visual explanation for{" "}
-                  <strong className="text-[var(--ink-primary)]">{mod.title}</strong>{" "}
-                  will live — starting with an intuitive everyday analogy, linking
-                  directly to the interactive controls above, and only introducing
-                  compact math notation once the geometry feels obvious.
-                </p>
-                <div className="rounded-lg bg-[var(--surface-subtle)] p-4 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                  <strong className="text-[var(--ink-primary)]">
-                    Connection to modern robotics:
-                  </strong>{" "}
-                  {course.whyItMatters}
-                </div>
-              </section>
-            </>
-          )}
+          ) : null}
 
           {/* Companion marimo / Colab Python Notebook */}
           {mod.companionNotebook && (

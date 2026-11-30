@@ -27,7 +27,13 @@ def _(mo):
     mo.md(r"""
     # Module 3.3: Sampling-Based Planners (RRT & RRT*)
 
-    Grid search scales exponentially with dimension ($N^d$), which makes 6- or 7-DOF arm planning impossible on a uniform grid. Sampling-based planners like **RRT** and **RRT\*** throw random samples into continuous space and wire collision-free local segments instead.
+    Grid search scales exponentially with **DOF** (*Degrees of Freedom*) as $N^d$, making 6- or 7-DOF arm planning impossible on a uniform grid. Sampling-based planners like **RRT** (*Rapidly-exploring Random Tree*) and **RRT\*** (*asymptotically optimal RRT with local rewiring*) throw random samples into continuous space and wire collision-free local segments instead.
+
+    ### Python & NumPy Decoder
+    - **Vectorized nearest-neighbor `np.linalg.norm(pts - sample, axis=1)`:** `pts` has shape `(num_nodes, 2)` and `sample` has shape `(2,)`. NumPy subtracts `sample` from *every* node at once, `axis=1` computes each row's Euclidean distance, and `np.argmin(dists)` returns the index of the closest tree node!
+    - **RRT unit-vector `steer` step:** `(sample - near) / d` normalizes the direction vector to length `1.0`, and `* min(step_size, d)` steps at most `step_size` meters toward `sample`.
+    - **`np.where(new_dists <= rewire_radius)[0]`:** Returns the array of node indices inside the `RRT*` rewiring ball (like `.map((d, i) => ...).filter(...)` in TypeScript).
+    - **`np.random.default_rng(seed)`:** Modern reproducible random generator so every slider move is deterministic for a given `seed`.
     """)
     return
 
@@ -95,6 +101,7 @@ def _(np):
             if d < 1e-6:
                 continue
 
+            # Unit-vector steer step: normalize (sample - near) by distance d, cap step at step_size
             q_new = near + (sample - near) / d * min(step_size, d)
             if not segment_free(near, q_new, obstacles):
                 continue
@@ -218,8 +225,14 @@ def _(mo):
     mo.md(r"""
     ## Try this on your own
 
-    1. **RRT vs. RRT\* optimality:** Run both `RRT` and `RRT*` with `seed=7` and `max_iters=600` on `"blocks"`. How much shorter is the RRT\* path after rewiring?
-    2. **Curse of dimensionality arithmetic:** Compute in Python how many grid cells a 7-DOF arm needs at 40 bins per joint (`40**7`), and how many gigabytes of `float64` memory that single grid would consume.
+    1. **RRT vs. RRT\* optimality:** Run both `RRT` and `RRT*` with `seed=7` and `max_iters=600` on `"blocks"`. How much shorter is the RRT\* path after local rewiring?
+    2. **Curse of dimensionality arithmetic:** Compute in Python how many grid cells a `d`-DOF arm needs at `bins_per_joint = 40` (`40 ** d`), and how many gigabytes of 8-byte `float64` memory that single grid would consume for `d = 7` vs `d = 2`!
+
+    <details>
+    <summary>💡 Hint for Exercise 2</summary>
+
+    In Python, `**` is exponentiation (`40 ** 7`) and integers have arbitrary precision (no 32-bit overflow!). Multiply `cells * 8` bytes per `float64` and divide by `1024 ** 3` bytes/GiB — try changing `_dof` to `6` or `9` (a mobile manipulator)!
+    </details>
     """)
     return
 
@@ -227,14 +240,21 @@ def _(mo):
 @app.cell
 def _(get_obstacles, plan_rrt):
     # Exercise sandbox — edit and run!
+    # --- Exercise 1: Worked RRT vs. RRT* path length comparison ---
     _obs_ex = get_obstacles("blocks")
+    _lengths_ex = {}
     for _is_star, _label in [(False, "RRT "), (True, "RRT*")]:
         _n, _p, _path, _l = plan_rrt((1.2, 4.0), (8.8, 4.0), _obs_ex, max_iters=600, use_rrt_star=_is_star, seed=7)
-        print(f"{_label} | nodes = {len(_n):3d} | path = {_l if _l else 'None'}")
+        _lengths_ex[_label.strip()] = _l
+        print(f"[Ex 1] {_label} | nodes = {len(_n):3d} | path = {f'{_l:.2f} m' if _l else 'None'}")
+    assert _lengths_ex["RRT*"] < _lengths_ex["RRT"]
 
-    _cells_7d = 40 ** 7
-    _gb = (_cells_7d * 8) / (1024 ** 3)
-    print(f"7-DOF grid (40 bins/joint): {_cells_7d:,} cells ≈ {_gb:,.1f} GB")
+    # --- Exercise 2: Curse of dimensionality calculator (tweak _dof or _bins!) ---
+    _bins = 40
+    for _dof in (2, 6, 7):
+        _cells = _bins ** _dof
+        _gb = (_cells * 8) / (1024 ** 3)
+        print(f"[Ex 2] {_dof}-DOF grid ({_bins} bins/joint): {_cells:>15,} cells ≈ {_gb:10.4f} GiB")
     return
 
 

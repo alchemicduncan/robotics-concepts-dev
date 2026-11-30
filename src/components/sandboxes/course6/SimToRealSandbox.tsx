@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RotateCcw } from "lucide-react";
 
 type PolicyKind = "nominal" | "dr";
 
@@ -102,7 +101,10 @@ function simulateSimToReal(
       slipEvents++;
       const slipFactor = isDR ? 0.8 : 0.32;
       ax = (Math.sign(fxCmd) * maxTractionForce * slipFactor) / mass;
-      ax += (isDR ? 0.15 : 1.1) * Math.sin(t * 28.0) * Math.max(0, 1 - friction);
+      ax +=
+        (isDR ? 0.15 : 1.1) *
+        Math.sin(t * 28.0) *
+        Math.max(0, 1 - friction);
     }
 
     // Nominal policy suffers stronger uncompensated payload sag under mismatch
@@ -213,12 +215,27 @@ export function SimToRealSandbox() {
       ? "#f59e0b"
       : "var(--axis-x)";
 
-  // Semicircular gauge math (radius 36, half circle circumference = pi * 36)
+  // Semicircular gauge math
   const gaugeR = 34;
   const halfCirc = Math.PI * gaugeR;
   const gaugeOffset = halfCirc * (1 - sim.successProb / 100);
 
-  const resetNominal = () => {
+  const isHarshReal =
+    Math.abs(friction - 0.6) < 0.02 &&
+    Math.abs(mass - 1.45) < 0.02 &&
+    latencyMs === 28;
+  const isIdealSim =
+    Math.abs(friction - 1.0) < 0.02 &&
+    Math.abs(mass - 1.0) < 0.02 &&
+    latencyMs === 0;
+
+  const applyHarshRealWorld = () => {
+    setFriction(0.6);
+    setMass(1.45);
+    setLatencyMs(28);
+  };
+
+  const applyIdealSim = () => {
     setFriction(1.0);
     setMass(1.0);
     setLatencyMs(0);
@@ -226,43 +243,70 @@ export function SimToRealSandbox() {
 
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-xs">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5">
-        <div
-          role="group"
-          aria-label="Policy selection"
-          className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
-        >
-          {(
-            [
-              { id: "nominal", label: "Nominal Policy" },
-              { id: "dr", label: "Domain-Randomized Policy" },
-            ] as const
-          ).map((item) => (
+      {/* Top Bar: Policy Tabs + Side-by-Side Environment Presets */}
+      <div className="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-2.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Trained AI policy type"
+            className="inline-flex flex-wrap rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 text-xs"
+          >
+            {(
+              [
+                { id: "nominal", label: "Fixed-Sim (\"Nominal\") Policy" },
+                {
+                  id: "dr",
+                  label: "Chaos-Trained (Domain-Randomized) Policy",
+                },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setPolicy(item.id)}
+                aria-pressed={policy === item.id}
+                className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                  policy === item.id
+                    ? "bg-[var(--brand-accent)] text-white"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div
+            role="group"
+            aria-label="World physics presets"
+            className="flex flex-wrap items-center gap-1.5 text-xs"
+          >
             <button
-              key={item.id}
               type="button"
-              onClick={() => setPolicy(item.id)}
-              aria-pressed={policy === item.id}
-              className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                policy === item.id
-                  ? "bg-[var(--brand-accent)] text-white"
-                  : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+              onClick={applyHarshRealWorld}
+              aria-pressed={isHarshReal}
+              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                isHarshReal
+                  ? "bg-[var(--axis-x)] text-white"
+                  : "border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               }`}
             >
-              {item.label}
+              Harsh Real World (Slippery + Heavy + 28ms Lag)
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={applyIdealSim}
+              aria-pressed={isIdealSim}
+              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                isIdealSim
+                  ? "bg-[var(--axis-y)] text-white"
+                  : "border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              Ideal Sim Physics (1.0× / 0ms Lag)
+            </button>
+          </div>
         </div>
-
-        <button
-          type="button"
-          onClick={resetNominal}
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          Nominal Physics
-        </button>
       </div>
 
       <div className="grid divide-y lg:grid-cols-12 lg:divide-x lg:divide-y-0 divide-[var(--border-subtle)]">
@@ -272,7 +316,9 @@ export function SimToRealSandbox() {
             viewBox={`0 0 ${svgW} ${svgH}`}
             className="h-[265px] w-full select-none"
             role="img"
-            aria-label="Target versus executed hardware trajectory under floor friction, payload mass, and latency perturbations"
+            aria-label={`Target arch trajectory versus executed path for ${
+              policy === "nominal" ? "Fixed-Sim Nominal" : "Chaos-Trained Domain-Randomized"
+            } policy with ${sim.successProb}% real-world success rate`}
           >
             {/* Floor surface */}
             <line
@@ -334,33 +380,68 @@ export function SimToRealSandbox() {
               strokeWidth={1.5}
               strokeDasharray="2 2"
             />
-            <circle cx={lastExecSvg.x} cy={lastExecSvg.y} r={5} fill={statusColor} />
+            <circle
+              cx={lastExecSvg.x}
+              cy={lastExecSvg.y}
+              r={5}
+              fill={statusColor}
+            />
 
             {/* Legend */}
             <g transform="translate(38, 18)">
-              <line x1={0} y1={0} x2={18} y2={0} stroke="var(--ink-muted)" strokeWidth={2} strokeDasharray="4 3" />
-              <text x={24} y={3} fontSize={10} fill="var(--ink-secondary)" className="font-mono">
-                Target Reference
+              <line
+                x1={0}
+                y1={0}
+                x2={18}
+                y2={0}
+                stroke="var(--ink-muted)"
+                strokeWidth={2}
+                strokeDasharray="4 3"
+              />
+              <text
+                x={24}
+                y={3}
+                fontSize={10}
+                fill="var(--ink-secondary)"
+                className="font-mono"
+              >
+                Target Arch
               </text>
-              <line x1={140} y1={0} x2={158} y2={0} stroke={statusColor} strokeWidth={2.8} />
-              <text x={164} y={3} fontSize={10} fill="var(--ink-primary)" className="font-mono font-semibold">
-                Executed ({policy === "nominal" ? "Nominal" : "DR"})
+              <line
+                x1={115}
+                y1={0}
+                x2={133}
+                y2={0}
+                stroke={statusColor}
+                strokeWidth={2.8}
+              />
+              <text
+                x={139}
+                y={3}
+                fontSize={10}
+                fill="var(--ink-primary)"
+                className="font-mono font-semibold"
+              >
+                Actual Robot ({policy === "nominal" ? "Fixed-Sim" : "Chaos-Trained"})
               </text>
             </g>
           </svg>
 
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            Shaded ribbon marks the ±4 cm task tolerance corridor. Low friction triggers traction slip, heavy mass pulls trajectories into sag, and latency causes phase oscillation.
+            Shaded ribbon marks the ±4 cm success corridor. Slippery floors cause wheel/foot spin, extra weight sags the arch downward, and hardware delay triggers wobble.
           </p>
         </div>
 
-        {/* Sliders & Success Gauge */}
+        {/* Sliders & Labeled Success Rate Gauge */}
         <div className="p-4 lg:col-span-5 space-y-4">
           <div className="space-y-3">
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="s2r-friction" className="font-medium text-[var(--ink-primary)]">
-                  Floor friction multiplier
+                <label
+                  htmlFor="s2r-friction"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Floor Grip (Friction Multiplier)
                 </label>
                 <span className="font-mono">{friction.toFixed(2)}×</span>
               </div>
@@ -378,8 +459,11 @@ export function SimToRealSandbox() {
 
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="s2r-mass" className="font-medium text-[var(--ink-primary)]">
-                  Payload mass multiplier
+                <label
+                  htmlFor="s2r-mass"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Payload Weight (Mass Multiplier)
                 </label>
                 <span className="font-mono">{mass.toFixed(2)}×</span>
               </div>
@@ -397,8 +481,11 @@ export function SimToRealSandbox() {
 
             <div>
               <div className="mb-1 flex justify-between text-xs">
-                <label htmlFor="s2r-latency" className="font-medium text-[var(--ink-primary)]">
-                  Control latency
+                <label
+                  htmlFor="s2r-latency"
+                  className="font-medium text-[var(--ink-primary)]"
+                >
+                  Sensor-to-Motor Delay (Latency)
                 </label>
                 <span className="font-mono">{latencyMs} ms</span>
               </div>
@@ -415,58 +502,90 @@ export function SimToRealSandbox() {
             </div>
           </div>
 
-          {/* Success Probability Gauge + Error Metrics */}
+          {/* Labeled Real-World Success Rate Gauge + Error Metrics */}
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-code)] p-3 flex items-center gap-3">
-            <svg viewBox="0 0 92 56" className="h-14 w-24 shrink-0" aria-hidden="true">
-              <path
-                d={`M ${46 - gaugeR} 48 A ${gaugeR} ${gaugeR} 0 0 1 ${46 + gaugeR} 48`}
-                fill="none"
-                stroke="var(--border-subtle)"
-                strokeWidth={7}
-                strokeLinecap="round"
-              />
-              <path
-                d={`M ${46 - gaugeR} 48 A ${gaugeR} ${gaugeR} 0 0 1 ${46 + gaugeR} 48`}
-                fill="none"
-                stroke={statusColor}
-                strokeWidth={7}
-                strokeLinecap="round"
-                strokeDasharray={halfCirc}
-                strokeDashoffset={gaugeOffset}
-              />
-              <text
-                x={46}
-                y={44}
-                textAnchor="middle"
-                fontSize={13}
-                fontWeight="bold"
-                fill="var(--ink-primary)"
-                className="font-mono"
+            <div className="flex shrink-0 flex-col items-center">
+              <svg
+                viewBox="0 0 92 56"
+                className="h-14 w-24"
+                role="img"
+                aria-label={`Real-World Success Rate: ${sim.successProb}%`}
               >
-                {sim.successProb}%
-              </text>
-            </svg>
+                <path
+                  d={`M ${46 - gaugeR} 48 A ${gaugeR} ${gaugeR} 0 0 1 ${
+                    46 + gaugeR
+                  } 48`}
+                  fill="none"
+                  stroke="var(--border-subtle)"
+                  strokeWidth={7}
+                  strokeLinecap="round"
+                />
+                <path
+                  d={`M ${46 - gaugeR} 48 A ${gaugeR} ${gaugeR} 0 0 1 ${
+                    46 + gaugeR
+                  } 48`}
+                  fill="none"
+                  stroke={statusColor}
+                  strokeWidth={7}
+                  strokeLinecap="round"
+                  strokeDasharray={halfCirc}
+                  strokeDashoffset={gaugeOffset}
+                />
+                <text
+                  x={46}
+                  y={44}
+                  textAnchor="middle"
+                  fontSize={13}
+                  fontWeight="bold"
+                  fill="var(--ink-primary)"
+                  className="font-mono"
+                >
+                  {sim.successProb}%
+                </text>
+              </svg>
+              <span className="mt-0.5 text-center text-[10px] font-medium leading-tight text-[var(--ink-secondary)]">
+                Real-World Success Rate
+              </span>
+            </div>
 
             <div className="grid flex-1 grid-cols-2 gap-1.5 font-mono text-xs">
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-1">
-                <div className="text-[10px] text-[var(--ink-muted)]">RMS Error</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  Avg Tracking Error
+                </div>
                 <div className="font-semibold text-[var(--ink-primary)]">
                   {sim.rmsErrCm.toFixed(1)} cm
                 </div>
               </div>
               <div className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-1">
-                <div className="text-[10px] text-[var(--ink-muted)]">Peak Dev</div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  Worst Slip Distance
+                </div>
                 <div className="font-semibold text-[var(--ink-primary)]">
                   {sim.peakErrCm.toFixed(1)} cm
                 </div>
               </div>
-              <div className="col-span-2 rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-1 flex justify-between">
-                <span className="text-[10px] text-[var(--ink-muted)]">Traction Slip Time</span>
-                <span className="font-semibold text-[var(--ink-primary)]">{sim.slipRatio}%</span>
+              <div className="col-span-2 rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 flex justify-between">
+                <span className="text-[10px] text-[var(--ink-muted)]">
+                  Traction Slip Time
+                </span>
+                <span className="font-semibold text-[var(--ink-primary)]">
+                  {sim.slipRatio}%
+                </span>
               </div>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Guided prompt footer */}
+      <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 px-4 py-2 text-xs text-[var(--ink-secondary)]">
+        <strong className="font-semibold text-[var(--ink-primary)]">What to try:</strong>{" "}
+        Under <span className="font-medium text-[var(--ink-primary)]">Harsh Real World</span>, compare how the{" "}
+        <span className="font-medium text-[var(--ink-primary)]">Fixed-Sim (&ldquo;Nominal&rdquo;) Policy</span>{" "}
+        crashes out of the corridor while the{" "}
+        <span className="font-medium text-[var(--ink-primary)]">Chaos-Trained Policy</span>{" "}
+        adapts and lands cleanly!
       </div>
     </div>
   );
