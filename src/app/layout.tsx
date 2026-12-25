@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
-import { THEME_FOUC_SCRIPT, WAJO_WIDGET } from "@concepts-run/kit";
+import { THEME_FOUC_SCRIPT } from "@concepts-run/kit";
 import { ConceptsFooter } from "@concepts-run/kit/ui";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getSiteNavLinks, getSubjects } from "@/lib/content";
@@ -45,11 +45,6 @@ export default function RootLayout({
       <head>
         <meta name="color-scheme" content="light dark" />
         <script dangerouslySetInnerHTML={{ __html: THEME_FOUC_SCRIPT }} />
-        <script
-          defer
-          src={WAJO_WIDGET.src}
-          data-wajo-widget={WAJO_WIDGET.widgetId}
-        />
       </head>
       <body className="flex min-h-full flex-col">
         <SiteHeader navLinks={navLinks} />
