@@ -12,6 +12,7 @@
     "agent-assets:generate": "node scripts/generate-agent-assets.mjs"
   },
   "dependencies": {
+    "@concepts-run/kit": "file:../concepts-kit",
     "lucide-react": "^1.82.0",
     "next": "16.4.6",
     "react": "19.3.0",

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { THEME_FOUC_SCRIPT } from "@concepts-run/kit";
 import "./globals.css";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -26,14 +27,6 @@ export const metadata: Metadata = {
     "Build spatial and physical robotics intuition visually in the browser — from coordinate frames and kinematics to dynamics, SLAM, and modern robot learning.",
 };
 
-const FOUC_PREVENTION_SCRIPT = `
-try {
-  var saved = localStorage.getItem("color-scheme");
-  var meta = document.querySelector('meta[name="color-scheme"]');
-  if (meta) meta.content = saved === "light" || saved === "dark" ? saved : "light dark";
-} catch (e) {}
-`.trim();
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -42,14 +35,15 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-concepts-site="robotics"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
         <meta name="color-scheme" content="light dark" />
-        <script dangerouslySetInnerHTML={{ __html: FOUC_PREVENTION_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_FOUC_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col">
+      <body className="flex min-h-full flex-col">
         <ProgressProvider>
           <SiteHeader />
           <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
