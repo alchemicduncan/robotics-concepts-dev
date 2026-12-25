@@ -18,7 +18,7 @@ Robotics Concepts — part of the **Concepts** network ([concepts.run](https://c
 
   Your MDX content here. You can use `<Callout>`, `<SandboxFrame>`, `<Figure>`, `<QuickCheck>`, or register custom components in `src/components/mdx-components.tsx`.
   ```
-- **References:** Edit `content/references.mdx` to populate `/references`.
+- **Resources:** Edit `content/resources.mdx` to populate `/resources`.
 
 ## Local Development
 

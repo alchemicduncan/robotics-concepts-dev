@@ -66,10 +66,10 @@ export default function RootLayout({
               </li>
               <li>
                 <Link
-                  href="/references"
+                  href="/resources"
                   className="text-[var(--ink-secondary)] transition-colors hover:text-[var(--brand-accent)]"
                 >
-                  References
+                  Resources
                 </Link>
               </li>
               {subjects.map((subject) => (
