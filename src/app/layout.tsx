@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import { THEME_FOUC_SCRIPT } from "@concepts-run/kit";
-import "./globals.css";
+import { ConceptsFooter } from "@concepts-run/kit/ui";
 import { SiteHeader } from "@/components/SiteHeader";
-import { SiteFooter } from "@/components/SiteFooter";
-import { ProgressProvider } from "@/components/ProgressProvider";
+import { getSiteNavLinks, getSubjects } from "@/lib/content";
 import { SITE_URL } from "@/lib/site";
+import "./globals.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,8 +24,7 @@ export const metadata: Metadata = {
     default: "Robotics Concepts — Interactive Robotics Fundamentals",
     template: "%s · Robotics Concepts",
   },
-  description:
-    "Build spatial and physical robotics intuition visually in the browser — from coordinate frames and kinematics to dynamics, SLAM, and modern robot learning.",
+  description: "Build spatial and physical robotics intuition visually in the browser — from coordinate frames and kinematics to dynamics, SLAM, and modern robot learning.",
 };
 
 export default function RootLayout({
@@ -32,6 +32,9 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const navLinks = getSiteNavLinks();
+  const subjects = getSubjects();
+
   return (
     <html
       lang="en"
@@ -44,13 +47,44 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_FOUC_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
-        <ProgressProvider>
-          <SiteHeader />
-          <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-            {children}
-          </main>
-          <SiteFooter />
-        </ProgressProvider>
+        <SiteHeader navLinks={navLinks} />
+        <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+          {children}
+        </main>
+        <ConceptsFooter
+          site="robotics"
+          middleColumnTitle="On This Site"
+          middleColumnContent={
+            <ul className="space-y-2 text-sm">
+              <li>
+                <Link
+                  href="/articles"
+                  className="text-[var(--ink-secondary)] transition-colors hover:text-[var(--brand-accent)]"
+                >
+                  Articles &amp; Tutorials
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/references"
+                  className="text-[var(--ink-secondary)] transition-colors hover:text-[var(--brand-accent)]"
+                >
+                  References
+                </Link>
+              </li>
+              {subjects.map((subject) => (
+                <li key={subject.slug}>
+                  <Link
+                    href={subject.href}
+                    className="text-[var(--ink-secondary)] transition-colors hover:text-[var(--brand-accent)]"
+                  >
+                    {subject.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          }
+        />
       </body>
     </html>
   );

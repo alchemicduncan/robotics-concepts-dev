@@ -1,23 +1,11 @@
-export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+import { createSiteConfig } from "@concepts-run/kit";
 
-export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://roboticsconcepts.dev"
-).replace(/\/+$/, "");
+export const site = createSiteConfig({
+  defaultSiteUrl: "https://roboticsconcepts.dev",
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH,
+});
 
-export function withBasePath(routePath: string): string {
-  const normalized = routePath.startsWith("/") ? routePath : `/${routePath}`;
-  return `${BASE_PATH}${normalized}`;
-}
-
-export function absoluteUrl(routePath: string): string {
-  const normalized = routePath.startsWith("/") ? routePath : `/${routePath}`;
-  return `${SITE_URL}${normalized}`;
-}
-
-export function markdownAlternates(mdRoutePath: string) {
-  return {
-    types: {
-      "text/markdown": absoluteUrl(mdRoutePath),
-    },
-  };
-}
+export const BASE_PATH = site.basePath;
+export const SITE_URL = site.siteUrl;
+export const { withBasePath, absoluteUrl } = site;

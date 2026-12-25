@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy roboticsconcepts.dev to GitHub Pages
 
 on:
   push:
@@ -18,33 +18,43 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout robotics-concepts-dev
         uses: actions/checkout@v4
+        with:
+          path: robotics-concepts-dev
+
+      - name: Checkout shared @concepts-run/kit
+        uses: actions/checkout@v4
+        with:
+          repository: alchemic-studios/concepts-kit
+          token: ${{ secrets.CONCEPTS_KIT_TOKEN || github.token }}
+          path: concepts-kit
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: "npm"
+
+      - name: Build @concepts-run/kit
+        working-directory: concepts-kit
+        run: npm ci && npm run build
 
       - name: Configure GitHub Pages
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build static export for GitHub Pages
+      - name: Install & build robotics-concepts-dev
+        working-directory: robotics-concepts-dev
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           NEXT_PUBLIC_SITE_URL: "https://roboticsconcepts.dev"
-        run: npm run build
+        run: npm ci && npm run build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./out
+          path: robotics-concepts-dev/out
 
   deploy:
     environment:

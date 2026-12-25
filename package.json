@@ -1,20 +1,18 @@
 {
-  "name": "roboticsconcepts-dev",
+  "name": "robotics-concepts-dev",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "npm run agent-assets:generate",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "notebooks:sync": "node scripts/sync-notebooks.mjs",
-    "agent-assets:generate": "node scripts/generate-agent-assets.mjs"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@concepts-run/kit": "file:../concepts-kit",
     "lucide-react": "^1.82.0",
     "next": "16.4.6",
+    "next-mdx-remote": "^5.0.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
@@ -23,8 +21,6 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

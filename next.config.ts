@@ -13,10 +13,7 @@ const nextConfig: NextConfig = {
         basePath,
         images: { unoptimized: true },
       }
-    : {
-        cacheComponents: true,
-        partialPrefetching: true,
-      }),
+    : {}),
   turbopack: {
     root: path.resolve(__dirname, ".."),
     rules: {
