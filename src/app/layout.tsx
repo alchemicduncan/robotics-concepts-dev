@@ -58,10 +58,10 @@ export default function RootLayout({
             <ul className="space-y-2 text-sm">
               <li>
                 <Link
-                  href="/articles"
+                  href="/blog"
                   className="text-[var(--ink-secondary)] transition-colors hover:text-[var(--brand-accent)]"
                 >
-                  Articles &amp; Tutorials
+                  Blog
                 </Link>
               </li>
               <li>

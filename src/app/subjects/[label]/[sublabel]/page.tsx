@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SubjectIndexView } from "@concepts-run/kit/ui";
-import { getArticlesForSubject, getSubjects } from "@/lib/content";
+import { getPostsForSubject, getSubjects } from "@/lib/content";
 
 export function generateStaticParams() {
   const pairs: { label: string; sublabel: string }[] = [];
@@ -40,7 +40,7 @@ export default async function SublabelPage({
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
         <p className="text-sm text-[var(--ink-secondary)]">
-          Sublabels appear automatically when MDX articles include{" "}
+          Sublabels appear automatically when MDX posts include{" "}
           <code className="rounded bg-[var(--surface-code)] px-1.5 py-0.5 font-mono text-xs">
             sublabel
           </code>{" "}
@@ -62,7 +62,7 @@ export default async function SublabelPage({
     <SubjectIndexView
       subject={subject}
       activeSublabelSlug={sublabel}
-      articles={getArticlesForSubject(label, sublabel)}
+      posts={getPostsForSubject(label, sublabel)}
       LinkComponent={Link}
     />
   );

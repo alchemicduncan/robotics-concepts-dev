@@ -4,14 +4,14 @@ Robotics Concepts — part of the **Concepts** network ([concepts.run](https://c
 
 ## Authoring Content (MDX)
 
-- **Articles & Tutorials:** Add `.mdx` files in `content/articles/`.
+- **Blog Posts & Tutorials:** Add `.mdx` files in `content/posts/`.
   ```mdx
   ---
-  title: "Your Article Title"
+  title: "Your Post Title"
   description: "One-sentence summary."
   date: "2026-12-24"
   label: "Subject Name"       # Automatically adds this subject to the top nav
-  sublabel: "Subtopic Name"   # Optional nested dropdown item under the subject
+  sublabel: "Subtopic Name"   # Optional sublabel filter pill on the subject page
   # Or multiple hierarchical labels:
   # labels: ["Subject/Subtopic", "Foundations"]
   ---

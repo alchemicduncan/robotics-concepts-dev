@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
-import { ArticleShellView } from "@concepts-run/kit/ui";
+import { PostShellView } from "@concepts-run/kit/ui";
 import { mdxComponents } from "@/components/mdx-components";
-import { getArticle, getArticles } from "@/lib/content";
+import { getPost, getPosts } from "@/lib/content";
 
 export function generateStaticParams() {
-  const articles = getArticles();
-  if (articles.length === 0) {
+  const posts = getPosts();
+  if (posts.length === 0) {
     return [{ slug: "_empty" }];
   }
-  return articles.map((article) => ({ slug: article.slug }));
+  return posts.map((post) => ({ slug: post.slug }));
 }
 
 export async function generateMetadata({
@@ -20,15 +20,15 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const article = getArticle(slug);
-  if (!article) return { title: "Article" };
+  const post = getPost(slug);
+  if (!post) return { title: "Post" };
   return {
-    title: article.title,
-    description: article.description,
+    title: post.title,
+    description: post.description,
   };
 }
 
-export default async function ArticlePage({
+export default async function BlogPostPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
@@ -38,9 +38,9 @@ export default async function ArticlePage({
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
         <p className="text-sm text-[var(--ink-secondary)]">
-          No articles published yet. Add MDX files to{" "}
+          No posts published yet. Add MDX files to{" "}
           <code className="rounded bg-[var(--surface-code)] px-1.5 py-0.5 font-mono text-xs">
-            content/articles/
+            content/posts/
           </code>
           .
         </p>
@@ -48,12 +48,12 @@ export default async function ArticlePage({
     );
   }
 
-  const article = getArticle(slug);
-  if (!article) notFound();
+  const post = getPost(slug);
+  if (!post) notFound();
 
   return (
-    <ArticleShellView article={article} LinkComponent={Link}>
-      <MDXRemote source={article.content} components={mdxComponents} />
-    </ArticleShellView>
+    <PostShellView post={post} LinkComponent={Link}>
+      <MDXRemote source={post.content} components={mdxComponents} />
+    </PostShellView>
   );
 }

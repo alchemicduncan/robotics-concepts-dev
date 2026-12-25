@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { SiteHomeView } from "@concepts-run/kit/ui";
-import { getArticles, getReferences, getSubjects } from "@/lib/content";
+import { getPosts, getReferences, getSubjects } from "@/lib/content";
 
 export default function HomePage() {
-  const articles = getArticles();
+  const posts = getPosts();
   const subjects = getSubjects();
   const refs = getReferences();
   const referenceCount = refs.categories.reduce(
@@ -14,7 +14,7 @@ export default function HomePage() {
   return (
     <SiteHomeView
       site="robotics"
-      articles={articles}
+      posts={posts}
       subjects={subjects}
       referenceCount={referenceCount}
       LinkComponent={Link}

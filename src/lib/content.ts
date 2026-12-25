@@ -9,23 +9,23 @@ import {
 import type { NavLinkItem } from "@concepts-run/kit/ui";
 
 const CONTENT_DIR = path.join(process.cwd(), "content");
-const ARTICLES_DIR = path.join(CONTENT_DIR, "articles");
+const POSTS_DIR = path.join(CONTENT_DIR, "posts");
 const REFERENCES_FILE = path.join(CONTENT_DIR, "references.mdx");
 
-export function getArticles() {
-  return loadArticles(ARTICLES_DIR);
+export function getPosts() {
+  return loadArticles(POSTS_DIR);
 }
 
-export function getArticle(slug: string) {
-  return loadArticleBySlug(ARTICLES_DIR, slug);
+export function getPost(slug: string) {
+  return loadArticleBySlug(POSTS_DIR, slug);
 }
 
 export function getSubjects() {
-  return buildSubjectTree(getArticles());
+  return buildSubjectTree(getPosts());
 }
 
-export function getArticlesForSubject(labelSlug: string, sublabelSlug?: string) {
-  return filterArticlesBySubject(getArticles(), labelSlug, sublabelSlug);
+export function getPostsForSubject(labelSlug: string, sublabelSlug?: string) {
+  return filterArticlesBySubject(getPosts(), labelSlug, sublabelSlug);
 }
 
 export function getReferences() {
@@ -33,29 +33,20 @@ export function getReferences() {
 }
 
 /**
- * Builds the site's top navigation:
- * - Always starts with Articles
- * - Automatically inserts any top-level Subject label discovered in MDX frontmatter,
- *   with nested sublabels as dropdown items
- * - Always ends with References
+ * Builds the site's top navigation (flat, no dropdowns):
+ * - Blog
+ * - Any top-level Subject label discovered in MDX frontmatter
+ * - References
  */
 export function getSiteNavLinks(): NavLinkItem[] {
   const subjects = getSubjects();
   const subjectLinks: NavLinkItem[] = subjects.map((subject) => ({
     href: subject.href,
     label: subject.name,
-    children:
-      subject.sublabels.length > 0
-        ? subject.sublabels.map((sub) => ({
-            href: sub.href,
-            label: sub.name,
-            count: sub.count,
-          }))
-        : undefined,
   }));
 
   return [
-    { href: "/articles", label: "Articles" },
+    { href: "/blog", label: "Blog" },
     ...subjectLinks,
     { href: "/references", label: "References" },
   ];
