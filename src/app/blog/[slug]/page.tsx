@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
+import { createConceptsMdxOptions } from "@concepts-run/kit/marimo";
 import { PostShellView } from "@concepts-run/kit/ui";
 import { mdxComponents } from "@/components/mdx-components";
 import { getPost, getPosts } from "@/lib/content";
@@ -53,7 +54,11 @@ export default async function BlogPostPage({
 
   return (
     <PostShellView post={post} LinkComponent={Link}>
-      <MDXRemote source={post.content} components={mdxComponents} />
+      <MDXRemote
+        source={post.content}
+        components={mdxComponents}
+        options={createConceptsMdxOptions({ slug: post.slug })}
+      />
     </PostShellView>
   );
 }

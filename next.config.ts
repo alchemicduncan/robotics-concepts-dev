@@ -6,6 +6,7 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@concepts-run/kit", "@concepts-run/manim"],
+  serverExternalPackages: ["@marimo-team/mdx-marimo"],
   ...(isGithubPages
     ? {
         output: "export",
