@@ -35,12 +35,12 @@ export function getResources() {
 /**
  * Builds the site's top navigation (flat, no dropdowns):
  * - Blog
- * - Any top-level Subject label discovered in MDX frontmatter
+ * - Only top-level subjects explicitly opted into top nav via `nav:` frontmatter
  * - Resources
  */
 export function getSiteNavLinks(): NavLinkItem[] {
-  const subjects = getSubjects();
-  const subjectLinks: NavLinkItem[] = subjects.map((subject) => ({
+  const navSubjects = getSubjects().filter((subject) => subject.inNav);
+  const subjectLinks: NavLinkItem[] = navSubjects.map((subject) => ({
     href: subject.href,
     label: subject.name,
   }));

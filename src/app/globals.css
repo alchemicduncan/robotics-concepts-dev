@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@concepts-run/kit/styles/base.css";
+@import "@concepts-run/manim/styles.css";
 @source "../../node_modules/@concepts-run/kit/dist";
 
 @theme inline {

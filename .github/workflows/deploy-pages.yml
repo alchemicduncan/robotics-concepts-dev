@@ -30,6 +30,13 @@ jobs:
           token: ${{ secrets.CONCEPTS_KIT_TOKEN || github.token }}
           path: concepts-kit
 
+      - name: Checkout shared @concepts-run/manim
+        uses: actions/checkout@v4
+        with:
+          repository: alchemic-studios/concepts-manim
+          token: ${{ secrets.CONCEPTS_MANIM_TOKEN || secrets.CONCEPTS_KIT_TOKEN || github.token }}
+          path: concepts-manim
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -37,6 +44,10 @@ jobs:
 
       - name: Build @concepts-run/kit
         working-directory: concepts-kit
+        run: npm ci && npm run build
+
+      - name: Build @concepts-run/manim
+        working-directory: concepts-manim
         run: npm ci && npm run build
 
       - name: Configure GitHub Pages
