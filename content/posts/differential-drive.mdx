@@ -1,0 +1,59 @@
+---
+title: "How Does a Robot Move?"
+description: "So, how do you steer a robot that doesn’t have a steering wheel? Let’s leave the left wheel parked and see how far we get driving just the right one."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 1
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/Differential drive"
+tags: [differential-drive, robotics]
+---
+
+So, how do you steer a robot that doesn’t have a steering wheel? Let’s leave the left wheel parked and see how far we get driving just the right one.
+
+## Differential drive
+
+Picture putting a pencil halfway between the wheels. The left wheel stays put, so the pencil traces a circle with a radius of half the axle width. The right wheel travels twice as far as the pencil.
+
+With our wheels 40 cm apart, moving the right one 20 cm gives us 20/40 or half a radian of rotation. That’s roughly 29 degrees. The pencil only travels 10 cm along the arc.
+
+If we drive both wheels, their average travel gives us the arc length at the centre. Their difference divided by the axle width gives us the change in heading. All of this assumes the wheels roll without slipping.
+
+## Axle width in cm
+
+Double the width. Before you run it, which changes, the distance our pencil travels or the angle it turns through? Then edit the left wheel’s travel to match the right.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="\Delta\theta=\frac{s_R-s_L}{b}" caption="Right travel minus left travel, divided by the axle width." />
+
+<MarimoSection title="Differential drive lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(10, 80, value=40, step=1, label="Axle width in cm", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+left, right = 0, 20
+angle = (right-left)/k
+arc = (left+right)/2
+result = f"**Turn** {np.degrees(angle):.1f}° · **Centre travel** {arc:g} cm"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "differential-drive", "question": "Which wheel is the pivot when only the right wheel moves?", "options": ["Left", "Right"], "correctIndex": 0, "explanation": "The left contact point stays fixed while the right wheel sweeps an arc around it."}} />
+
+## Further Reading & Resources
+
+- [Modern Robotics, chapter 13](https://modernrobotics.northwestern.edu/chapters/chapter13/)
+- [Robotics Concepts resources](/resources)
