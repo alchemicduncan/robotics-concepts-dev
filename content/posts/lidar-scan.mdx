@@ -1,0 +1,60 @@
+---
+title: "How Does a Robot See?"
+description: "If I gave you a list of distances, could you tell me where the door was? There’s one other bit of information we’re going to need for each reading."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 3
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/LiDAR geometry"
+tags: [lidar-scan, robotics]
+---
+
+If I gave you a list of distances, could you tell me where the door was? There’s one other bit of information we’re going to need for each reading.
+
+## LiDAR geometry
+
+A laser scanner gives us a range along a particular direction. Take a return 2 metres away at 30 degrees to the left. Multiply by the cosine of 30 degrees to get 1.73 metres forward and by the sine to get 1 metre left.
+
+Now imagine a post 2 metres ahead, 10 cm left of centre and only 6 cm across. A beam straight ahead misses it. So does the next one at 10 degrees. We can have perfectly accurate measurements and still drive into the post.
+
+Below we intersect each beam with the plane of a flat target. At that plane the sideways offset is the forward distance times the tangent of the angle.
+
+## Beam spacing in degrees
+
+Try 3 degrees, then 2. More samples can still miss this particular target because the beam directions change. Shift the target a centimetre and try again.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="(x,y)=(r\cos\theta,r\sin\theta)" caption="Forward and left components of a range reading." />
+
+<MarimoSection title="LiDAR geometry lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(1, 20, value=10, step=1, label="Beam spacing in degrees", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+angles = np.arange(-80,81)
+angles = angles[angles % k == 0]
+side = 200*np.tan(np.radians(angles))
+hits = angles[np.abs(side-10) <= 3]
+result = f"**Beams hitting the target** {hits.tolist()} degrees · **Total beams** {len(angles)}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "lidar-scan", "question": "What does a gap between two beams tell us about the space between them?", "options": ["It was unsampled", "It was empty"], "correctIndex": 0, "explanation": "A narrow object can sit entirely between two measured directions."}} />
+
+## Further Reading & Resources
+
+- [Thrun, Burgard and Fox, Probabilistic Robotics](https://probabilistic-robotics.org/)
+- [Robotics Concepts resources](/resources)
