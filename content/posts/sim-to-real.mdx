@@ -1,0 +1,101 @@
+---
+title: "How Do We Transfer Learning Into the Real World?"
+description: "The simulator’s quite happy to give us two identical motors. Anyone know where I can buy those? Let’s see what happens when a command for a metre of travel buys us 80 cm."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 25
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Domain randomization"
+tags: [sim-to-real, robotics]
+---
+
+The simulator’s quite happy to give us two identical motors. Anyone know where I can buy those? Let’s see what happens when a command for a metre of travel buys us 80 cm.
+
+## Which bits of the simulator do we trust?
+
+So, maybe you’ve spent the weekend getting a robot to drive quite nicely around a simulated room. You put the policy on the actual robot, send it down the hallway and find out it’s got some pretty strong opinions about turning left.
+
+Before retraining anything I’d be curious what happens when we take the network out of the loop and send a fixed command. If we can reproduce the problem that way we’ve got a much cheaper experiment to work with.
+
+We’ll look at one piece of **sim-to-real transfer** called domain randomization. The idea is to train across a range of plausible worlds so the policy has less opportunity to rely on the quirks of one perfectly repeatable simulation. The word plausible is doing quite a bit of work there.
+
+## How much travel does a command buy us?
+
+We’ll model the mismatch with one number, gain. Multiply a command by gain and we get the distance travelled. A command of 100 cm works perfectly at a gain of one. With a gain of 0.8 we stop 20 cm short.
+
+Instead of tuning for one perfect motor we’ll fit a single command across gains from 0.6 to 1.0. Least squares picks the command that minimizes the average squared miss. We can then test it outside that range too. Training on the wrong range can actually make things worse.
+
+Every value here is simulated. For a hardware comparison we’d need independent distance measurements paired with commands and a separate set of trials for evaluation. Temperature, load and floor surface could all change the relationship. One constant gain can only take us so far.
+
+## Why don’t we divide by the average gain?
+
+Our gains run from 0.6 to 1.0. The average is 0.8, so sending a command of 125 cm sounds pretty reasonable. At one end we get 75 cm and at the other we get 125 cm. On average we’re bang on.
+
+What we asked the optimizer to minimize though was the average **squared** miss. Add a centimetre to the command and we change the distance on the high-gain floor by a whole centimetre. On the low-gain floor we only change it by 0.6 cm. The two errors don’t respond equally to an adjustment.
+
+Write down the squared difference between gain times command and our target for every trial. Differentiate with respect to the command and set the sum to zero. We end up multiplying the target by the sum of gains and dividing by the sum of their squares. For the 101 values below that gives about 122.4 cm.
+
+### Taking the fitted command to a new floor
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Motor gain (%)</th><th>Distance travelled (cm)</th></tr></thead>
+<tbody>
+<tr><td>60</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>73.44</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>70</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>85.68</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"58.33%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>80</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>97.92</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"66.67%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>90</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>110.16</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"75.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>100</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>122.4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"83.33%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>120</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>146.88</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+At a gain of one the original command was perfect. We’ve given up over 22 cm there to improve the average across our chosen training range. You’d want a pretty good reason to believe that range.
+
+## Test motor gain in percent
+
+<Callout type="tip" title="Try this">
+Try 80% and then 120%. Change the training range to 90–110%. Which controller would you pick if you had no idea what floor the robot would end up on?
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Domain randomization lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(60, 140, value=80, step=1, label="Test motor gain in percent", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+gains = np.linspace(.6,1,101)
+target = 100
+fitted = target*gains.sum()/(gains@gains)
+def miss(command):
+    return command*k/100-target
+result = f"**Fitted command** {fitted:.1f} cm · **Miss at nominal command** {miss(100):+.1f} cm · **Miss after fitting** {miss(fitted):+.1f} cm"
+mo.md(result)
+```
+
+</MarimoSection>
+
+## How would we put together a better test?
+
+I’d start with a log containing the requested distance, measured travel and the conditions for each run. Plot measured versus requested travel. A straight line through zero makes our gain model look reasonable. A flat spot near zero suggests we’re missing something like a motor dead zone.
+
+Then I’d split by conditions. Keep an entire floor surface or payload out of the data used to choose the training range. Randomly splitting repeated measurements on the same patch of floor answers a much easier question. Until we’ve actually collected those measurements the chart above tells us about our assumptions, and that’s as far as I’d take it.
+
+## Check Your Intuition
+
+<QuickCheck question={{"id": "sim-to-real", "question": "Does winning on randomized simulation prove the robot will work on hardware?", "options": ["No", "Yes"], "correctIndex": 0, "explanation": "Unmodelled effects may be absent from every simulated trial."}} />
+
+## Further Reading & Resources
+
+- [Domain randomization — reference material](https://arxiv.org/abs/1703.06907)
+- [Robotics Concepts resources](/resources)
