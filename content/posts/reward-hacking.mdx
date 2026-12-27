@@ -12,13 +12,44 @@ tags: [reward-hacking, robotics]
 
 I’ve had a robot dive at a soccer ball to get it moving. Turns out we can have a similar problem trying to park.
 
-## Reward design
+## What did we actually ask the robot to do?
+
+Think about how you’d explain parking to someone. Pull into the space, stop between the lines and leave the car there. Now try turning that explanation into a couple of lines of Python that get called 20 times a second.
+
+The easiest bit to check is whether we’re inside the space. We’ve already got the robot’s position in the simulator. A couple of comparisons and we’re done. I’d be awfully tempted to start there myself.
+
+There’s a fairly important detail hiding in when we stop the simulation though. If we end the episode the instant the wheels cross the line, the robot never gets to experience the consequences of coming in too quickly. We’ve edited the interesting bit out of every training run.
+
+## What earns a point?
 
 Give our robot a point for entering the bay and end the episode there. You could drive through at full speed and get full marks. In fairness to the robot, where exactly did we ask it to stop?
 
 Let’s replay two scripted approaches against a few new starting distances. One keeps driving, the other brakes in the centre. We’ll score them once for entering and again for staying inside for several consecutive ticks.
 
 There’s another catch. A sufficiently slow drive-through can satisfy a dwell timer too. We’ll keep a separate check for whether the robot ended up stationary in the bay. That gives us something independent of the training reward to look at.
+
+## How long is three ticks anyway?
+
+Take a bay that goes from −5 cm to +5 cm and a robot moving 5 cm per update. If we land right on the first edge we get a sample at −5, another at zero and a third at +5. Three consecutive readings in the bay. We can collect our point and carry on down the hallway.
+
+Shift the start by a single centimetre. Now the readings are −4, +1 and +6. Only two of those count. Same speed, same route, same parking ability, different score. This is why we’re going to change the starting distances in the lab.
+
+There’s a second little gotcha. Three samples at 20 Hz only span two intervals, or a tenth of a second between the first and last. If we actually care about elapsed time I’d keep the timestamp of the first qualifying observation.
+
+### Driving through a 10 cm bay
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Speed (cm/s)</th><th>Time inside (seconds)</th></tr></thead>
+<tbody>
+<tr><td>5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>2</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>10</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>1</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>20</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.5</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"25.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>50</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.2</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"10.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>100</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.1</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"5.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Even a full second inside can be achieved by rolling through slowly. We could keep stretching the timer, although at some point it’s probably worth asking the simulator how fast we’re going.
 
 ## Required dwell time in ticks
 
@@ -55,6 +86,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## What would convince me we’d fixed it?
+
+I’d keep a few intentionally awful drivers around. One shoots straight through. One stops just outside. Another drives back and forth over the boundary collecting an entry bonus every time. Run them against a proposed reward before training a network for a couple of hours.
+
+Then I’d keep the evaluation separate. For example, measure final speed, distance from centre and whether the robot stayed inside for the last second of a fixed-length replay. We can change the training reward ten times and still compare all ten policies using the same yardstick. Watching the highest-scoring failure is generally a pretty entertaining way to find the next bug.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "reward-hacking", "question": "What can satisfy a dwell timer without parking?", "options": ["Only a stopped vehicle", "A slow drive-through"], "correctIndex": 0, "explanation": "Occupancy for a few samples does not imply zero speed."}} />
 
