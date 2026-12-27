@@ -1,0 +1,61 @@
+---
+title: "Putting It All Together — Building an Autonomous Delivery Robot"
+description: "Ok, our planner found a perfectly good path. Why’s the robot sitting in the doorway? Let’s follow one delivery from the map all the way down to the wheels."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 10
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/Autonomous navigation"
+tags: [delivery-robot, robotics]
+---
+
+Ok, our planner found a perfectly good path. Why’s the robot sitting in the doorway? Let’s follow one delivery from the map all the way down to the wheels.
+
+## Autonomous navigation
+
+The planner gives us a waypoint in the middle of a 70 cm opening. Our robot is 40 cm wide, so we have 15 cm to play with on either side. The route looks fine.
+
+Now give the position estimate a 20 cm bias to the right. The local controller sees a robot too far right and commands a left turn. When the estimated error finally reads zero the actual robot is 20 cm left of centre. We’ve just lost 5 cm of clearance.
+
+We’ll model each steering correction as removing half the estimated lateral error before reaching the door. A positive estimate asks for a faster right wheel to turn left. This simplified replay skips the turn dynamics so we can isolate the localization problem.
+
+## Position bias in cm
+
+Try both signs of the bias. Keep the initial offset and door width fixed. Save the final offset and clearance as your baseline for comparing controllers later.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Autonomous navigation lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(-40, 40, value=20, step=1, label="Position bias in cm", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+offset = 10.
+log = []
+for _ in range(8):
+    measured = offset+k
+    correction = -measured/2
+    log.append((offset,measured,correction))
+    offset += correction
+result = f"**First correction** {log[0][2]:.1f} cm · **Actual offset** {offset:.1f} cm · **Side clearance** {15-abs(offset):.1f} cm"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "delivery-robot", "question": "What would you check if the log says centred but the body clips the door?", "options": ["Only the route length", "Position estimate against an independent measurement"], "correctIndex": 1, "explanation": "A perfect route can still be tracked in the wrong coordinate frame."}} />
+
+## Further Reading & Resources
+
+- [Modern Robotics, chapter 13](https://modernrobotics.northwestern.edu/chapters/chapter13/)
+- [Robotics Concepts resources](/resources)
