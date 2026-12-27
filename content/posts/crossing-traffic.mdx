@@ -12,13 +12,46 @@ tags: [crossing-traffic, robotics]
 
 Sometimes the easiest way around an obstacle is to sit there for half a second. How would we get our robot to figure that out?
 
-## Local motion planning
+## Why doesn’t planning a route sort this out?
+
+Say you’ve spent a good chunk of the afternoon getting a robot to plan a path across a warehouse. You hit run and someone wheels a cart across the aisle. How much of that work do we need to throw away?
+
+Our destination hasn’t moved and the aisles still go to the same places. We might be quite happy with that route in another couple of seconds. What we need right now is a way to pick a sensible command for the next little bit of the trip.
+
+That’s the piece we’ll look at here. We’ll give ourselves a few candidate commands, play each forward in a tiny simulator and compare the results. You’ll often hear folks refer to each of those little simulations as a **rollout**.
+
+## Where will they be at the same time?
 
 Two paths cross a metre ahead. Our robot travels a metre a second and a cart starts a metre to the side. At the same speed both arrive after one second. Looking only at where the cart is right now would make the route look lovely and clear.
 
 We’ll try a few launch delays. For each one, predict both positions every hundredth of a second and keep the smallest separation. If each vehicle has a radius of 15 cm we need more than 30 cm between centres.
 
 For a half-second delay at equal speeds the closest approach occurs at 1.25 seconds. Both centres are 25 cm from the crossing, giving about 35 cm of separation. Checking only the instant we cross would overestimate that clearance.
+
+## Why check the distance before either one reaches the crossing?
+
+Pause the replay one second in. Our cart’s right in the middle of the intersection and the robot’s still 50 cm away. Another quarter second and our robot has closed half that gap. The cart’s moved 25 cm in the other direction.
+
+Put those two distances on adjacent sides of a right triangle. The distance between the centres is the square root of 25 squared plus 25 squared. Another quarter second later we’re back to 50 cm apart with the roles reversed.
+
+This is one of those cases where I’d quite like to see a plot alongside the animation. If you were only logging positions twice a second, both of the samples either side of that dip would look pretty reassuring.
+
+### Half a second of waiting
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Time (s)</th><th>Centre separation (cm)</th></tr></thead>
+<tbody>
+<tr><td>0.5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>111.8</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>0.75</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>79.06</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"70.72%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>50</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"44.72%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1.25</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>35.36</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"31.63%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1.5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>50</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"44.72%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1.75</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>79.06</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"70.72%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>111.8</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Subtract the two radii from the smallest value. Our apparently generous 35 cm has turned into just over 5 cm between the edges in this idealized example.
 
 ## Cart speed in cm per second
 
@@ -52,6 +85,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## How much simulation can we fit in one update?
+
+Try 20 forward speeds and 20 turn rates. Look ahead two seconds in 10 millisecond increments and we’ve got 80,000 positions to check per update. Add ten moving objects and a straightforward implementation is doing 800,000 distance checks before it’s picked a command.
+
+You could shorten the horizon, although now you might miss the crossing altogether. Another option is to discard commands the motors can’t reach in the next update. That’s useful for a second reason too. An imaginary robot that can stop instantly can get itself out of all sorts of situations our actual robot can’t. This exercise leaves out braking limits and sensing delays and should stay in the simulator.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "crossing-traffic", "question": "Do intersecting paths guarantee a collision?", "options": ["No", "Yes"], "correctIndex": 0, "explanation": "The vehicles also have to be close at the same time."}} />
 
