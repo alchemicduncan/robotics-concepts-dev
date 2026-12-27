@@ -1,0 +1,67 @@
+---
+title: "Can a Robot Learn by Watching You?"
+description: "If you’re really good at staying on the line, how many examples of getting back onto it did you record?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 21
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Behaviour cloning"
+tags: [behavior-cloning, robotics]
+---
+
+If you’re really good at staying on the line, how many examples of getting back onto it did you record?
+
+## Behaviour cloning
+
+Let’s log distance from the line and how far we steer back at each step. With behaviour cloning we treat the steering command as a label. We can fit a policy with the same supervised learning tools we’d use for any other regression problem.
+
+There’s a catch. If all our examples are within a centimetre of the line, lots of policies fit them and disagree wildly further out. We’ll use a small network of fixed radial basis functions. Each hidden unit responds most strongly near one offset. We’ll fit the output weights by least squares.
+
+Start 8 cm away. Without recovery data the nearby hidden units have barely been trained. Add a demonstration at 8 cm with a correction of −4 cm. The next input will be about 4 cm, so we’d better have a decent example there too.
+
+## Recovery pairs
+
+Add progressively wider recoveries. Watch the entire sequence of offsets. Try recording just the furthest point and leave a gap in the middle. Where does the clone stall?
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+Illustration of a feedforward network. The lab below uses a smaller model so we can inspect every weight.
+
+<ManimScene scene="neural-network" mode="loop" />
+
+<MarimoSection title="Behaviour cloning lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 8, value=0, step=1, label="Recovery pairs", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+centres = np.arange(-9,10)
+def features(x):
+    return np.exp(-.5*(np.asarray(x)[...,None]-centres)**2)
+demo = np.arange(-1-k,2+k)
+X = features(demo)
+w = np.linalg.solve(np.einsum("ni,nj->ij",X,X)+.001*np.eye(len(centres)),np.einsum("ni,n->i",X,-.5*demo))
+trace = [8.]
+for _ in range(6):
+    trace.append(trace[-1]+features(trace[-1])@w)
+result = "**Offset in cm** " + " → ".join(f"{x:.2f}" for x in trace)
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "behavior-cloning", "question": "Why do small steering mistakes compound?", "options": ["The labels change after training", "The policy visits unfamiliar offsets"], "correctIndex": 0, "explanation": "Earlier commands change which observations the clone has to handle next."}} />
+
+## Further Reading & Resources
+
+- [Behaviour cloning — reference material](https://proceedings.mlr.press/v15/ross11a.html)
+- [Robotics Concepts resources](/resources)
