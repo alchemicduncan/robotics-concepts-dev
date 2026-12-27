@@ -1,0 +1,60 @@
+---
+title: "How Does a Robot Build a Map?"
+description: "There’s a wall a metre in front of us. What can we say about the metre behind it? That question gets a bit more interesting when you’re about to plan a route through it."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 6
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/Occupancy grids"
+tags: [occupancy-grid, robotics]
+---
+
+There’s a wall a metre in front of us. What can we say about the metre behind it? That question gets a bit more interesting when you’re about to plan a route through it.
+
+## Occupancy grids
+
+Let’s take a strip of ten cells and start with even odds of each being occupied. A laser beam crosses the first six and hits something in the seventh. We’ve got evidence for free space along the way and an obstacle at the end.
+
+We’ll give a crossed cell odds of 1 to 3 and a hit odds of 3 to 1. Turning odds back into probabilities gives us 25% and 75%. Beyond the wall the odds stay even.
+
+Adding log odds lets us accumulate evidence with addition. These numbers are illustrative. Counting the same noisy scan ten times as independent evidence can make us awfully confident about a wall that isn’t there.
+
+## Hit cell
+
+Move the hit towards the scanner. Now multiply the evidence by two to model another matching scan. Which cells stay at 50%?
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="\ell=\log\frac{p}{1-p}" caption="Even odds correspond to zero log odds." />
+
+<MarimoSection title="Occupancy grids lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(1, 9, value=6, step=1, label="Hit cell", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+cells = np.arange(10)
+evidence = np.where(cells<k,-1,np.where(cells==k,1,0))
+log_odds = evidence*np.log(3)
+p = 1/(1+np.exp(-log_odds))
+result = " **·** ".join(f"{v:.0%}" for v in p)
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "occupancy-grid", "question": "Where should an unseen cell start with our even prior?", "options": ["0% occupied", "50% occupied"], "correctIndex": 1, "explanation": "Free space needs evidence. A cell behind the hit received none."}} />
+
+## Further Reading & Resources
+
+- [Thrun, Burgard and Fox, Probabilistic Robotics](https://probabilistic-robotics.org/)
+- [Robotics Concepts resources](/resources)
