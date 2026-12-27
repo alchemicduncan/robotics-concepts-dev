@@ -1,0 +1,65 @@
+---
+title: "Can a Robot Understand Language?"
+description: "Did the robot head left because we said “park by the blue box” or because the blue box has always been on the left? We can get a fair way into answering that question by moving a box."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 26
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Vision-language-action models"
+tags: [language-conditioned-robots, robotics]
+---
+
+Did the robot head left because we said “park by the blue box” or because the blue box has always been on the left? We can get a fair way into answering that question by moving a box.
+
+## Vision-language-action models
+
+A vision-language-action model takes visual observations and an instruction and produces actions. A turn in the right direction on one video doesn’t tell us which input mattered. Let’s keep the scene fixed and change just the requested colour. Then keep the words fixed and swap the boxes.
+
+Imagine a shortcut that always turns left for blue and right for red. It gets both instructions right in the original scene. After the swap it gets both wrong. A policy that looks up the requested colour’s current position should handle all four combinations.
+
+We’ll give our toy policies the detected positions directly so we can test the scoring code without downloading a model. These are scripted decisions. To evaluate a trained model, replace them with recorded first turns from matched runs and also report whether each run actually finished at the requested box.
+
+## Blue box position in cm
+
+<Callout type="tip" title="Try this">
+Move blue across the centre. At zero both boxes would overlap, so we’ll flag that case. Try another shortcut that ignores the instruction and always picks the nearest box. What else would you need to vary to catch it?
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Vision-language-action models lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(-80, 80, value=-50, step=1, label="Blue box position in cm", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+def evaluate(blue):
+    if blue==0: return "Boxes overlap. Move the slider off zero."
+    rows = []
+    for x in (blue,-blue):
+        for name,pos in [("blue",x),("red",-x)]:
+            shortcut = -1 if name=="blue" else 1
+            expected = int(np.sign(pos))
+            rows.append(f"Blue at {x:+} cm, request {name} · expected {expected:+}, shortcut {shortcut:+}")
+    return "**Left −1, right +1**\n\n"+"\n\n".join(rows)
+result = evaluate(k)
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "language-conditioned-robots", "question": "What isolates the effect of the words?", "options": ["Changing the instruction on the same image", "Moving the boxes and changing the words together"], "correctIndex": 1, "explanation": "Holding the image fixed removes a competing explanation for the changed action."}} />
+
+## Further Reading & Resources
+
+- [Vision-language-action models — reference material](https://arxiv.org/abs/2307.15818)
+- [Robotics Concepts resources](/resources)
