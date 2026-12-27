@@ -1,0 +1,62 @@
+---
+title: "How Can a Robot Evaluate Its Own Decisions?"
+description: "Two robots both managed to score four points on a docking attempt. We’re going to make one of them more likely to repeat its last action and the other less likely. What gives?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 18
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Actor and critic"
+tags: [actor-critic, robotics]
+---
+
+Two robots both managed to score four points on a docking attempt. We’re going to make one of them more likely to repeat its last action and the other less likely. What gives?
+
+## Actor and critic
+
+One started halfway into the bay and usually scores six. The other was pointed sideways and usually scores two. Four points starts to look quite different when we know what was reasonable to expect.
+
+The actor picks an action. The critic predicts how much reward we expect from here under the current policy. At the last step we can subtract that prediction directly from our reward. Earlier in the episode we’d add the discounted value of the next observation to the immediate reward first.
+
+Let’s update both using the same prediction error. With a target of four and a prediction of six, the error is −2. A critic learning rate of 0.25 moves the prediction to 5.5. The actor nudges the logit for our sampled action down. A single noisy sample is a pretty flimsy basis for a judgement, so in practice we’d gather a batch.
+
+## Predicted return
+
+Set the critic to two, four and six. Keep the actual return fixed. What happens to the chance of braking when the critic gets it exactly right?
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="\delta=r+\gamma V(s\prime)-V(s)" caption="The one-step prediction error." />
+
+<MarimoSection title="Actor and critic lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 10, value=6, step=1, label="Predicted return", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+target = 4
+error = target-k
+critic = k+.25*error
+old_p = .5
+logit = .1*error*(1-old_p)
+new_p = 1/(1+np.exp(-logit))
+result = f"**Error** {error:+} · **Updated critic** {critic:.2f} · **Brake probability** {old_p:.1%} → {new_p:.1%}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "actor-critic", "question": "Why can a positive reward produce a negative update for a sampled action?", "options": ["A positive reward always lowers the probability", "It fell short of the prediction"], "correctIndex": 1, "explanation": "The update depends on how the outcome compares with the baseline."}} />
+
+## Further Reading & Resources
+
+- [Sutton and Barto, Reinforcement Learning](http://incompleteideas.net/book/the-book-2nd.html)
+- [Robotics Concepts resources](/resources)
