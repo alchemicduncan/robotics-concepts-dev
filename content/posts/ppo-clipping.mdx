@@ -1,0 +1,60 @@
+---
+title: "How Do We Make Training More Stable?"
+description: "Ok, so what exactly are we clipping in Proximal Policy Optimization? Say we’ve gone from a 20% chance of braking to 30%. That’s only ten percentage points."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 19
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Proximal Policy Optimization"
+tags: [ppo-clipping, robotics]
+---
+
+Ok, so what exactly are we clipping in Proximal Policy Optimization? Say we’ve gone from a 20% chance of braking to 30%. That’s only ten percentage points.
+
+## Proximal Policy Optimization
+
+Relative to where we started, we’ve made that action 50% more likely. PPO divides the new probability of the sampled action by its probability when we collected the data. That gives us a ratio of 1.5.
+
+We’d like to get a few training passes out of our expensive simulated drives. Trouble is, after each update the policy that produced those drives gets a bit further away. PPO removes some of the incentive to keep pushing an already large change in a favourable direction.
+
+Take a clipping width of 0.2. With an advantage of +2 our two candidates are 3 and 2.4. We maximize the smaller one, 2.4. With −2 they’re −3 and −2.4. Now we keep −3. We still want a signal to undo a change in the wrong direction.
+
+## New probability in percent
+
+Try 16%, 20% and 24%, then go outside that range. Look for where each objective flattens out. This is one sample’s contribution, so other samples can still move the probability.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="\min(rA,\mathrm{clip}(r,1-\epsilon,1+\epsilon)A)" caption="The PPO surrogate for one sampled action." />
+
+<MarimoSection title="Proximal Policy Optimization lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(1, 99, value=30, step=1, label="New probability in percent", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+ratio = (k/100)/.2
+clipped = np.clip(ratio,.8,1.2)
+def objective(adv):
+    return min(ratio*adv,clipped*adv)
+result = f"**Ratio** {ratio:.2f} · **Advantage +2** {objective(2):.2f} · **Advantage −2** {objective(-2):.2f}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "ppo-clipping", "question": "Does clipping guarantee the new probability stays below 24%?", "options": ["Yes", "No"], "correctIndex": 0, "explanation": "The clipped surrogate changes the incentive. It never directly clamps the network output."}} />
+
+## Further Reading & Resources
+
+- [Proximal Policy Optimization — reference material](https://arxiv.org/abs/1707.06347)
+- [Robotics Concepts resources](/resources)
