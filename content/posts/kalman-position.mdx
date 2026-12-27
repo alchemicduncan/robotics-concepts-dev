@@ -1,0 +1,59 @@
+---
+title: "How Does a Robot Deal With Uncertainty?"
+description: "Our wheels say we’ve gone 2 metres. A position sensor says 1.8. I’d be tempted to split the difference here. How good are those two estimates though?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 5
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/Kalman filter"
+tags: [kalman-position, robotics]
+---
+
+Our wheels say we’ve gone 2 metres. A position sensor says 1.8. I’d be tempted to split the difference here. How good are those two estimates though?
+
+## Kalman filter
+
+Suppose our wheel estimate has a standard deviation of 20 cm and the sensor’s is 10 cm. Squaring those gives us variances of 400 and 100 square centimetres. For independent, unbiased Gaussian errors we can combine the estimates using their relative precision.
+
+The Kalman gain is the prediction variance divided by the sum of the two variances. Here that’s 400/500, or 0.8. We take 80% of the 20 cm disagreement off our prediction and end up at 184 cm.
+
+This is the correction half of a scalar Kalman filter. Before the next reading we’d add the movement to the position and its independent process noise variance to our updated variance.
+
+## Sensor uncertainty in cm
+
+Leave both readings alone. Set the slider to 20 to get the simple average, then see what it takes to pull the answer back towards 200.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="K=\frac{P}{P+R},\quad x^+=x+K(z-x)" caption="P is prediction variance, R is sensor variance and z is the reading." />
+
+<MarimoSection title="Kalman filter lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(1, 60, value=10, step=1, label="Sensor uncertainty in cm", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+prior = 20**2
+gain = prior/(prior+k**2)
+position = 200+gain*(180-200)
+result = f"**Gain** {gain:.3f} · **Position** {position:.1f} cm · **Updated uncertainty** {np.sqrt((1-gain)*prior):.1f} cm"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "kalman-position", "question": "What happens if we make the sensor less precise?", "options": ["Its influence falls", "Its influence rises"], "correctIndex": 0, "explanation": "Increasing measurement variance increases the denominator of the gain."}} />
+
+## Further Reading & Resources
+
+- [Thrun, Burgard and Fox, Probabilistic Robotics](https://probabilistic-robotics.org/)
+- [Robotics Concepts resources](/resources)
