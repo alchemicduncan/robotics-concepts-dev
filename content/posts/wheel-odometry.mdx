@@ -12,13 +12,42 @@ tags: [wheel-odometry, robotics]
 
 You drive a square, make four nice 90 degree turns and your robot figures it’s right back where it started. So why’s it sitting 20 cm away from the starting line?
 
-## Wheel odometry
+## Why can’t we just count wheel rotations?
+
+You’ve probably got a pretty good idea how far you drove to work from looking at the odometer. Now imagine I called you up and told you I’d driven 12 km and asked you to come pick me up. Where would you even start looking?
+
+For a robot we get a little more to go on. We know where we started, which way we were facing and how much each wheel turned over a short period of time. From there we can work out a new position. Then we do it all over again using the position we just calculated.
+
+This last bit is where things get interesting. If I’m a little off on the first calculation I’ve just handed the second calculation a slightly wonky starting point. Putting a really good encoder on the wheel doesn’t give us a way to go back and check that first assumption.
+
+## Tracing one trip around the square
 
 The encoder on a wheel counts rotation. Multiply that count by the wheel circumference and divide by the counts per revolution to estimate distance. One revolution of a wheel with a 20 cm circumference buys us 20 cm of travel, assuming it grips.
 
 Let’s lose 10% of the first 2 metre straight to slip on both wheels. Our encoders still report 2 metres. When we drive the opposite side at full grip we overshoot by 20 cm.
 
 That’s odometry in a nutshell. We keep adding small movements in the direction we think we’re facing. In a real turn even a small difference in slip between wheels can also throw off that direction.
+
+## What if we’re off by just one degree?
+
+Let’s have both wheels grip perfectly on the straights. This time we’ll take the first corner a degree too wide and come out pointed one degree away from where we think we’re headed. We’ll keep that error for a single long stretch of hallway.
+
+Draw a right triangle with our actual travel as the long side. The sideways error is that length times the sine of one degree. Over the first metre we’re out by just under 2 cm. I can quite easily imagine looking at a little robot driving across a desk and thinking we’d done a pretty good job.
+
+### How far off the line are we?
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Straight run (m)</th><th>Sideways error (cm)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>1.75</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"5.01%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>3.49</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"10.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>8.73</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"25.01%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>10</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>17.45</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>20</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>34.9</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Remember that 15 cm of spare room either side of a small delivery robot would be gone before we got to the end of a ten metre hallway. All we did was hold the same heading error for longer.
 
 ## Slip on first side in percent
 
@@ -53,6 +82,16 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## Which measurement would actually help?
+
+An interesting thing happens if both wheels spin together on a slippery patch. Our wheel counts agree with one another. A gyroscope measuring rotation can quite reasonably say we haven’t turned at all. All three readings can be perfectly consistent with our estimate and we can still be wrong about how far we moved.
+
+Now suppose there’s a wall in front of us. We started 3 metres away and the range sensor says we’re still 1.2 metres away. Assuming we drove straight towards that same wall, that gives us an independent estimate of 1.8 metres. We finally have a measurement that can call our wheel estimate into question.
+
+If you’re putting together a log, keep both the raw counts and those range readings with timestamps. Once you’ve saved only the final position it gets considerably harder to work out which bit went wrong.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "wheel-odometry", "question": "Will doubling encoder resolution fix this slip?", "options": ["Yes", "No"], "correctIndex": 1, "explanation": "We can measure wheel rotation more precisely and still be wrong about ground travel."}} />
 
