@@ -12,13 +12,47 @@ tags: [q-learning, robotics]
 
 The robot gets paid when it parks. How does it figure out it should’ve started braking a couple of steps ago?
 
-## Q-learning
+## What would we write down after a lucky attempt?
+
+Imagine trying to teach yourself to park with someone sitting beside you who says absolutely nothing until the end. Every once in a while you get a “yep, that’ll do”. How do we figure out which of the things we just did were useful?
+
+We could keep a little spreadsheet. Down the side we’ll put the situations we can find ourselves in. Across the top we’ll put the buttons we can press. Inside each cell we’re going to keep an estimate of how much reward we can collect if we press that button here and make good decisions afterwards.
+
+You’ll generally see that written as **Q(s, a)**. Pick a row using the state, pick a column using the action and read off a number. No GPUs required for this one.
+
+## How does the reward make its way back up the track?
 
 We’ll put two rows in a table, one for the approach and one for the bay. Each row has a score for coasting and braking. An early stop earns zero. Coasting through the bay earns zero. Braking in the bay earns one.
 
 Let’s say the first success moves the bay’s braking score halfway from zero to one. On our next approach we coast, earn nothing immediately and reach a state now worth 0.5. Discount that by 0.9 and the target is 0.45. Move halfway there and our coast score becomes 0.225.
 
 That’s one Q-learning update. The catch is we have to try braking in the first place. When both scores are tied our code picks coast, so a completely greedy robot can drive through the bay all afternoon.
+
+<MathBlock tex="Q\gets Q+\alpha(r+\gamma\max_a Q(s\prime,a)-Q)" caption="Move partway towards the reward plus discounted future value." />
+
+## Why don’t we just copy the last reward?
+
+Let’s say we’ve successfully parked a couple of times. We’re pretty happy with braking in the bay. Back on the approach, coasting earns zero every single time. If all we ever stored was the immediate reward we’d have absolutely no preference between coasting towards the bay and stopping a mile away.
+
+Instead we ask what the best cell in the next row is worth. The discount, usually written as gamma, describes how much of that future value we’re willing to count today. With gamma at 0.9, one point two decisions away is worth 0.81 today.
+
+There’s another dial here that’s awfully easy to mix up with the discount. Our learning rate decides how far we move the old estimate towards the new target. Turn it down and even a perfectly reliable reward takes a while to show up in the table.
+
+### Updating the same terminal action
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Successful updates</th><th>Estimated value</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"0.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.5</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"51.61%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.75</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"77.42%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>3</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.875</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"90.32%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>4</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.9375</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"96.77%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.96875</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+We’re collecting exactly one point on each of these visits and moving halfway towards it. The diminishing change comes entirely from the update rule. The parking hasn’t improved one bit.
 
 ## Exploration percent
 
@@ -27,8 +61,6 @@ Set exploration to zero, then try 20%. Compare what the robot learns with how ma
 ```marimo-config
 dependencies = ["numpy"]
 ```
-
-<MathBlock tex="Q\gets Q+\alpha(r+\gamma\max_a Q(s\prime,a)-Q)" caption="Move partway towards the reward plus discounted future value." />
 
 <MarimoSection title="Q-learning lab" description="Change the slider or edit the Python and rerun the cell.">
 
@@ -59,6 +91,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## How big does that spreadsheet get?
+
+Give ourselves 100 distance bins, 50 speeds and three actions. That’s 15,000 numbers. At four bytes apiece we’re looking at 60 KB. Add eight range sensors with ten buckets each and we’ve multiplied the table by a hundred million. Now we’re looking at 6 TB.
+
+Even if someone happens to have that sort of storage kicking around, how many runs will we need to visit those cells? This is where I start getting interested in a model that can learn something at 51 cm and apply it at 50 cm too.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "q-learning", "question": "What future value do we add after an episode ends?", "options": ["The best score in the next episode", "Zero"], "correctIndex": 1, "explanation": "The terminal reward finishes this attempt. The next reset starts a new one."}} />
 
