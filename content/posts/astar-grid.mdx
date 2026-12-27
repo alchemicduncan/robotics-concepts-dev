@@ -12,13 +12,48 @@ tags: [astar-grid, robotics]
 
 Two planners found paths of the same length. Why did one of them go sightseeing first?
 
-## A-star search
+## How many routes do we want to try?
+
+So, maybe you’ve got a floor plan and you know where you’d like to end up. You could head towards the destination and turn when you run into a wall. Give that a try with the destination on the other side of a U-shaped obstacle. At some point we’re going to have to drive further away to get any closer.
+
+Let’s turn the floor plan into a graph. Every square we can stand on becomes a node. Draw an edge to each neighbouring square we can reach in one move. Once we’ve done that, a warehouse and a maze are pretty much the same problem as far as our search code is concerned.
+
+We’ll keep a list of places we could explore next. The interesting bit is how we decide which one comes off that list first.
+
+## What are we paying for each move?
 
 Let’s start at the top left and put a wall down column four. We can only move up, down, left or right. Each step costs one. Dijkstra visits cells in order of what we’ve spent getting there.
 
 A* adds a guess at what’s left. Three columns and two rows away? We need at least five moves. A wall may make it longer, which is fine since our estimate is a lower bound.
 
 Here our goal is eight columns away on the same row. If the opening is two rows down we’ll spend eight moves going right and four getting down and back up. Watch how much work goes into finding those twelve steps.
+
+<MathBlock tex="f(n)=g(n)+h(n)" caption="Rank a cell by cost so far plus estimated remaining cost." />
+
+## What does that priority queue actually do?
+
+Suppose we’ve just left the start. Moving right costs us one and leaves seven columns to go. Moving down also costs one but leaves eight columns and one row. Dijkstra sees a tie. A* gives those options priorities of eight and ten respectively. Smaller comes out first.
+
+Fast forward to the wall. We’re at column three on the top row. Heading straight through looks awfully attractive to our distance estimate. Fortunately, when we generate neighbours we check the map. There’s no edge through that wall. The estimate helps us pick among legal moves, it doesn’t get to invent new ones.
+
+We’ve taken a shortcut in the code too. Our moves cost one and our estimate changes by at most one per move. With this consistent estimate we can finish with a cell the first time it comes off the queue. Change the cost model and I’d revisit that assumption.
+
+### Moving the opening
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Gap row</th><th>Shortest route (steps)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>8</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"40.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>10</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>12</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"60.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>3</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>14</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"70.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>4</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>16</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"80.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>18</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"90.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>6</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>20</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Every row costs us one step down and another back up. This gives us a handy answer to check against before looking at any of the Python. Two algorithms agreeing with one another isn’t much comfort if we gave both of them the same bad map.
 
 ## Opening row
 
@@ -29,8 +64,6 @@ Move the gap down the wall. Try replacing the distance estimate with zero. We co
 ```marimo-config
 dependencies = ["numpy"]
 ```
-
-<MathBlock tex="f(n)=g(n)+h(n)" caption="Rank a cell by cost so far plus estimated remaining cost." />
 
 <MarimoSection title="A-star search lab" description="Change the slider or edit the Python and rerun the cell.">
 
@@ -65,6 +98,14 @@ mo.vstack([mo.md(result),mo.md("Stars mark visited cells. The wall is marked wit
 ```
 
 </MarimoSection>
+
+## Why did the route go right through the door frame?
+
+We’ve been wandering around the maze as a dot. Try drawing a circle the width of your robot around every point on the route. Chances are a few of those circles go through a wall.
+
+A convenient way of handling a circular robot is to grow the obstacles by its radius first. Then we can search for a dot again. A 40 cm wide robot needs at least 20 cm between its centre and the wall, even before we make an allowance for localization error. I’d check that gap before trying to squeeze any more performance out of the priority queue.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "astar-grid", "question": "Can a wall make Manhattan distance too small on this grid?", "options": ["Yes", "No"], "correctIndex": 0, "explanation": "A detour adds steps the estimate ignores. That still leaves a valid lower bound."}} />
 
