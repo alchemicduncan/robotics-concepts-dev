@@ -33,21 +33,13 @@ export function getResources() {
 }
 
 /**
- * Builds the site's top navigation (flat, no dropdowns):
+ * Builds the site's top navigation (flat, minimal):
  * - Blog
- * - Only top-level subjects explicitly opted into top nav via `nav:` frontmatter
  * - Resources
  */
 export function getSiteNavLinks(): NavLinkItem[] {
-  const navSubjects = getSubjects().filter((subject) => subject.inNav);
-  const subjectLinks: NavLinkItem[] = navSubjects.map((subject) => ({
-    href: subject.href,
-    label: subject.name,
-  }));
-
   return [
     { href: "/blog", label: "Blog" },
-    ...subjectLinks,
     { href: "/resources", label: "Resources" },
   ];
 }
