@@ -1,0 +1,70 @@
+---
+title: "Can the Robot Steer Too?"
+description: "We’ve taught our robot when to brake. Kinda useful, although we’ve been nice enough to line it up perfectly for every attempt. What happens if we start it off to one side?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 16
+nav: "Reinforcement Learning"
+labels:
+  - "Reinforcement Learning/Learning to steer"
+tags: [learned-steering, robotics]
+---
+
+We’ve taught our robot when to brake. Kinda useful, although we’ve been nice enough to line it up perfectly for every attempt. What happens if we start it off to one side?
+
+## Learning to steer
+
+We’ll give the robot a signed goal bearing and two range readings. A goal to the left favours turning left. An obstacle close on the left makes that a fairly poor idea. Our policy gets to pick a left arc, straight ahead or a right arc.
+
+To keep training cheap we’ll score just the next action. Each simulated observation gets a reward for reducing the turn still needed, with a penalty for turning towards a nearby obstacle. This is a contextual bandit, the one-decision version of reinforcement learning.
+
+We’ll sample a command and adjust the three rows of weights with the policy gradient. Subtracting the probability vector from a one-hot copy of the choice gives us the log probability gradient with respect to the scores. The outer product carries it back to each input weight.
+
+## Obstacle distance in cm
+
+Our goal is 30 degrees left. Bring the left obstacle closer while leaving the right side clear. Inspect the wheel commands in cm per second. Try removing the penalty and retraining.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Learning to steer lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(5, 100, value=20, step=1, label="Obstacle distance in cm", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+rng = np.random.default_rng(4)
+W = np.zeros((3,3))
+def probs(obs):
+    z = W@obs
+    e = np.exp(z-z.max())
+    return e/e.sum()
+for _ in range(3000):
+    b = rng.uniform(-1,1)
+    l,r = rng.random(2)<.3
+    obs = np.array([b,float(l),float(r)])
+    p = probs(obs)
+    a = rng.choice(3,p=p)
+    reward = abs(b)-abs(b-[.7,0,-.7][a])-2*int([l,False,r][a])
+    W += .08*reward*np.outer(np.eye(3)[a]-p,obs)
+test = probs([1,k<30,0])
+wheels = [(5,15),(10,10),(15,5)][test.argmax()]
+result = f"**Left, straight, right** {test.round(2).tolist()} · **Greedy wheel speeds** {wheels}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "learned-steering", "question": "What does one-step training leave out?", "options": ["The current sensor inputs", "Consequences several turns later"], "correctIndex": 1, "explanation": "A locally attractive turn might still lead into a dead end."}} />
+
+## Further Reading & Resources
+
+- [OpenAI Spinning Up, Intro to Policy Optimization](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)
+- [Robotics Concepts resources](/resources)
