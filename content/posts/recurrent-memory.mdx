@@ -1,0 +1,60 @@
+---
+title: "How Do Robots Remember the Past?"
+description: "These two camera frames are identical. One robot needs to go left and the other needs to go right. We may have made this a little unfair."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 23
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Recurrent policies"
+tags: [recurrent-memory, robotics]
+---
+
+These two camera frames are identical. One robot needs to go left and the other needs to go right. We may have made this a little unfair.
+
+## Recurrent policies
+
+A sign tells us which way to turn and disappears before the junction. If we only pass the current picture to the policy, both trips look exactly the same at decision time. On a balanced set of trips even a perfect guesser using just that picture can only average 50%.
+
+Let’s keep one number around. A left sign writes −1 and a right sign writes +1. Every blank frame multiplies that number by 0.9. After two blanks a right sign leaves us with 0.81. The policy can read the sign of that number at the junction.
+
+This is a hand-wired recurrence. A recurrent network can learn what to keep. Real sensors add noise, so we’ll add a small disturbance to the readout and measure how long that memory remains useful.
+
+## Blank frames
+
+Increase the delay. Change retention to 1, then 0. Try resetting the state just before the turn. We’ll reset between trips regardless, otherwise we could accidentally carry yesterday’s directions into today’s run.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Recurrent policies lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 30, value=8, step=1, label="Blank frames", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+rng = np.random.default_rng(8)
+signs = np.tile([-1.,1.],500)
+state = signs.copy()
+for _ in range(k):
+    state *= .9
+choice = np.sign(state+rng.normal(0,.15,len(state)))
+result = f"**Memory magnitude** {abs(state[0]):.3f} · **Correct turns** {np.mean(choice==signs):.1%} · **Always left** 50%"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "recurrent-memory", "question": "Can adding more copies of the identical junction image recover the missing sign?", "options": ["Yes", "No"], "correctIndex": 0, "explanation": "The relevant observation came earlier. The policy needs access to that history."}} />
+
+## Further Reading & Resources
+
+- [Recurrent policies — reference material](https://arxiv.org/abs/1507.06527)
+- [Robotics Concepts resources](/resources)
