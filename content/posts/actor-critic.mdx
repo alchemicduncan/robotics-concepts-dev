@@ -12,13 +12,46 @@ tags: [actor-critic, robotics]
 
 Two robots both managed to score four points on a docking attempt. We’re going to make one of them more likely to repeat its last action and the other less likely. What gives?
 
-## Actor and critic
+## Who’s teaching the critic?
+
+So, maybe you’ve seen a diagram with two neural networks, one labelled actor and the other critic. One picks the action and the other tells it how it did. That sounds great right up until you realize we’ve initialized both of them with random weights. Where’s the useful feedback going to come from?!
+
+Let’s start with a handful of completed drives. Find the ones that started in roughly the same spot, with the same speed and heading. Add up the rewards on each drive and take the average. We’ve got a perfectly reasonable training target for a model that predicts how those drives tend to go.
+
+That model is our critic. In this example it sees the state before we pick a command. We want it to tell us what we’d typically expect if we kept using our current policy from here.
+
+## What are we comparing the outcome against?
 
 One started halfway into the bay and usually scores six. The other was pointed sideways and usually scores two. Four points starts to look quite different when we know what was reasonable to expect.
 
 The actor picks an action. The critic predicts how much reward we expect from here under the current policy. At the last step we can subtract that prediction directly from our reward. Earlier in the episode we’d add the discounted value of the next observation to the immediate reward first.
 
 Let’s update both using the same prediction error. With a target of four and a prediction of six, the error is −2. A critic learning rate of 0.25 moves the prediction to 5.5. The actor nudges the logit for our sampled action down. A single noisy sample is a pretty flimsy basis for a judgement, so in practice we’d gather a batch.
+
+<MathBlock tex="\delta=r+\gamma V(s\prime)-V(s)" caption="The one-step prediction error." />
+
+## How do we update it halfway down the hallway?
+
+Imagine we’re expecting five points from here. The robot drives forward, earns one point and ends up somewhere the critic thinks is worth six. With a discount of 0.9 our new target is one plus 5.4, or 6.4. That’s a pleasant surprise of 1.4 points.
+
+You might have noticed we’ve just used one prediction to train another one. This is called bootstrapping. It lets us start making updates before we’ve finished the delivery. It also gives us a way of passing a bad prediction back through a whole bunch of earlier states.
+
+We’ll use that surprise as an estimate of the advantage of our sampled action. Positive and we’ll nudge its probability up. Negative and we’ll go the other way. At a true terminal state there’s nothing left to collect, so the next value drops out.
+
+### Holding the outcome at four points
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Critic prediction</th><th>Terminal prediction error</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"50.00%",width:"50.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>2</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"50.00%",width:"25.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>4</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"50.00%",width:"0.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>6</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-2</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"25.00%",width:"25.00%",background:"#d97706"}} /></span></div></td></tr>
+<tr><td>8</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.00%",background:"#d97706"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+If you only looked at a log of the reward you’d miss the sign change entirely. I’d save the prediction from before we trained on this particular sample.
 
 ## Predicted return
 
@@ -27,8 +60,6 @@ Set the critic to two, four and six. Keep the actual return fixed. What happens 
 ```marimo-config
 dependencies = ["numpy"]
 ```
-
-<MathBlock tex="\delta=r+\gamma V(s\prime)-V(s)" caption="The one-step prediction error." />
 
 <MarimoSection title="Actor and critic lab" description="Change the slider or edit the Python and rerun the cell.">
 
@@ -53,6 +84,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## Can we throw half the model away afterwards?
+
+For this setup, yes. Once we freeze the actor it can take an observation and produce an action without asking the critic anything. That’s useful if we’ve spent quite a bit of compute training in simulation and would like to run the policy on a little board.
+
+Check how the networks are wired up first though. If they share a camera encoder, we still need the encoder. We can drop the branch that predicts value. I’d run the same saved inputs through the full model and the exported actor and compare the action probabilities before moving on to the robot.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "actor-critic", "question": "Why can a positive reward produce a negative update for a sampled action?", "options": ["A positive reward always lowers the probability", "It fell short of the prediction"], "correctIndex": 1, "explanation": "The update depends on how the outcome compares with the baseline."}} />
 
