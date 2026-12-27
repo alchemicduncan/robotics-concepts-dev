@@ -12,13 +12,43 @@ tags: [slam-loop-closure, robotics]
 
 You’ve driven around the building once. How’d we end up with two front doors?
 
-## SLAM and loop closure
+## Do we need the map or the position first?
+
+You’ve probably used a map to figure out where you are. Now imagine being handed a blank sheet of paper and asked to draw the map while you’re at it. That’s kinda where we’re starting with **simultaneous localization and mapping**.
+
+Pick the first doorway as our origin. We can do that without knowing where the building is in the world. Walk a few metres, measure the next door and write down how far we think we’ve moved. Each new position depends on the previous one.
+
+For a while we can get away with just adding things to the drawing. The fun starts when we recognize something we’ve already drawn. At that point we have two ways to work out where we are and a chance to catch some of the errors we’ve accumulated.
+
+## Why would we move the old walls?
 
 Each time we spot a doorway we use the robot’s estimated position to put it on the map. Trouble is, we’re also using that map to work out where the robot is. That’s the simultaneous part of simultaneous localization and mapping, or SLAM.
 
 Suppose we recognize the original door after four legs. Our estimated finish is 40 cm east of our start. Snapping the last point back leaves the whole error on one leg. Instead let’s distribute it across four equally reliable measurements.
 
 For a single coordinate with a fixed start and finish, splitting the correction evenly minimizes the sum of squared changes. Each leg loses 10 cm of eastward displacement. The halfway pose moves 20 cm, along with any features we placed from it.
+
+## What would it cost to put the whole error on the last leg?
+
+We’ll charge ourselves the square of each change we make to a measured displacement. Put all 40 cm on the final leg and we pay 1,600 square centimetres. Split it across two legs and we’re down to 800. Four changes of 10 cm cost us 400.
+
+There’s a little distinction here that’s worth taking a second to work through. The correction to each movement is 10 cm. The correction to the third position is 30 cm because we had to add up three corrected movements to get there. Any door we measured relative to that position comes along for the ride.
+
+Now suppose we know one of those legs crossed a slippery patch. Dividing each squared change by its measurement variance makes it cheaper to adjust that leg. In a bigger system we can have thousands of these relationships between poses, all pulling on the solution at once.
+
+### Sharing a fixed 40 cm discrepancy
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Legs adjusted equally</th><th>Sum of squared changes (cm²)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>1600</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>800</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>3</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>533.33</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"33.33%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>4</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>400</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"25.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+We’re treating the doorway match as certain in this example. In practice the match can have its own uncertainty. Giving it a cost too means we can leave a bit of disagreement where the ends meet.
 
 ## Drift in cm
 
@@ -49,6 +79,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## How sure are we it’s the same door?
+
+Walk down a hotel hallway and count how many doors look pretty much identical. If we join two of those together by mistake, our optimizer can do a wonderful job of bending the floor plan into something that never existed.
+
+I’d keep the scan on either side of the proposed match and look at the surrounding corners. Does the alignment explain the alcove and the turn in the corridor as well? Finding a candidate match and checking the geometry of that match are separate jobs. The lab skips straight to what happens after we accept one.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "slam-loop-closure", "question": "What if the two identical doors really are different doors?", "options": ["The map must improve", "We could distort the map"], "correctIndex": 1, "explanation": "A false match forces unrelated locations together. Real systems have to check these matches."}} />
 
