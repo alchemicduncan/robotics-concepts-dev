@@ -1,0 +1,61 @@
+---
+title: "How Do We Transfer Learning Into the Real World?"
+description: "The simulator’s quite happy to give us two identical motors. Anyone know where I can buy those? Let’s see what happens when a command for a metre of travel buys us 80 cm."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 25
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Domain randomization"
+tags: [sim-to-real, robotics]
+---
+
+The simulator’s quite happy to give us two identical motors. Anyone know where I can buy those? Let’s see what happens when a command for a metre of travel buys us 80 cm.
+
+## Domain randomization
+
+We’ll model the mismatch with one number, gain. Multiply a command by gain and we get the distance travelled. A command of 100 cm works perfectly at a gain of one. With a gain of 0.8 we stop 20 cm short.
+
+Instead of tuning for one perfect motor we’ll fit a single command across gains from 0.6 to 1.0. Least squares picks the command that minimizes the average squared miss. We can then test it outside that range too. Training on the wrong range can actually make things worse.
+
+Every value here is simulated. For a hardware comparison we’d need independent distance measurements paired with commands and a separate set of trials for evaluation. Temperature, load and floor surface could all change the relationship. One constant gain can only take us so far.
+
+## Test motor gain in percent
+
+<Callout type="tip" title="Try this">
+Try 80% and then 120%. Change the training range to 90–110%. Which controller would you pick if you had no idea what floor the robot would end up on?
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Domain randomization lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(60, 140, value=80, step=1, label="Test motor gain in percent", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+gains = np.linspace(.6,1,101)
+target = 100
+fitted = target*gains.sum()/(gains@gains)
+def miss(command):
+    return command*k/100-target
+result = f"**Fitted command** {fitted:.1f} cm · **Miss at nominal command** {miss(100):+.1f} cm · **Miss after fitting** {miss(fitted):+.1f} cm"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "sim-to-real", "question": "Does winning on randomized simulation prove the robot will work on hardware?", "options": ["No", "Yes"], "correctIndex": 0, "explanation": "Unmodelled effects may be absent from every simulated trial."}} />
+
+## Further Reading & Resources
+
+- [Domain randomization — reference material](https://arxiv.org/abs/1703.06907)
+- [Robotics Concepts resources](/resources)
