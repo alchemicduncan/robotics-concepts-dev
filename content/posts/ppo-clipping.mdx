@@ -12,13 +12,47 @@ tags: [ppo-clipping, robotics]
 
 Ok, so what exactly are we clipping in Proximal Policy Optimization? Say we’ve gone from a 20% chance of braking to 30%. That’s only ten percentage points.
 
-## Proximal Policy Optimization
+## Why would we want to slow training down?
+
+Let’s say you’ve spent an hour simulating deliveries and finally have a decent batch of experience. With a supervised dataset you might shuffle it and make a few more passes through the same examples. Can we do that here?
+
+There’s a little wrinkle. Our data collection process is the very thing we’re changing. If the old policy rarely took a left turn we probably haven’t got a whole lot of examples of what happens down the left aisle. We can make turning left more likely with a couple of updates without learning a single new thing about that aisle.
+
+I find it easier to work through **PPO** if we freeze a copy of the policy that did the driving. Throughout the next few updates we’ll keep asking how different the probability of a recorded action is from what it was when we took it.
+
+## Where does that ratio of 1.5 come from?
 
 Relative to where we started, we’ve made that action 50% more likely. PPO divides the new probability of the sampled action by its probability when we collected the data. That gives us a ratio of 1.5.
 
 We’d like to get a few training passes out of our expensive simulated drives. Trouble is, after each update the policy that produced those drives gets a bit further away. PPO removes some of the incentive to keep pushing an already large change in a favourable direction.
 
 Take a clipping width of 0.2. With an advantage of +2 our two candidates are 3 and 2.4. We maximize the smaller one, 2.4. With −2 they’re −3 and −2.4. Now we keep −3. We still want a signal to undo a change in the wrong direction.
+
+<MathBlock tex="\min(rA,\mathrm{clip}(r,1-\epsilon,1+\epsilon)A)" caption="The PPO surrogate for one sampled action." />
+
+## What would we save for each action?
+
+Suppose we collected a thousand decisions at the same observation. At a 20% braking probability we’d expect about 200 brake samples. A policy that brakes 30% of the time would give us about 300. Weighting those 200 samples by 1.5 gets us to the same effective count for this observation.
+
+In practice I’d store the old log probability with the action. Subtract it from the new log probability and exponentiate the difference to recover the ratio. The old value stays fixed throughout the batch. If we recomputed both sides with the current network we’d be dividing a number by itself.
+
+One caveat here. Reweighting an action we actually saw can’t conjure up the rest of a drive we never took. We still need fresh trips.
+
+### Where the positive incentive flattens
+
+<table style={{width:"100%"}}>
+<thead><tr><th>New brake probability (%)</th><th>Objective for advantage +2</th></tr></thead>
+<tbody>
+<tr><td>10</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>1</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"41.67%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>16</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>1.6</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"66.67%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>20</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>2</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"83.33%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>24</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>2.4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>30</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>2.4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>40</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>2.4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+See how little happens on the last couple of rows? Now flip the advantage in the lab. If we made an unhelpful action twice as likely we’d very much like to keep hearing about it.
 
 ## New probability in percent
 
@@ -27,8 +61,6 @@ Try 16%, 20% and 24%, then go outside that range. Look for where each objective 
 ```marimo-config
 dependencies = ["numpy"]
 ```
-
-<MathBlock tex="\min(rA,\mathrm{clip}(r,1-\epsilon,1+\epsilon)A)" caption="The PPO surrogate for one sampled action." />
 
 <MarimoSection title="Proximal Policy Optimization lab" description="Change the slider or edit the Python and rerun the cell.">
 
@@ -51,6 +83,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## How many times should we reuse the batch?
+
+I’d start by logging how many ratios fall outside the clipping interval each pass and whether performance on fresh attempts improves. A growing fraction outside the interval tells us the policy is moving away from the one that generated the data. It doesn’t tell us we’re getting better at parking.
+
+Time the simulator separately from the updates too. If collecting a batch takes ten minutes and an extra pass takes a second, it’s worth experimenting with reuse. If the GPU is already spending most of its time training, I’d want to see what those extra passes are buying us.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "ppo-clipping", "question": "Does clipping guarantee the new probability stays below 24%?", "options": ["Yes", "No"], "correctIndex": 0, "explanation": "The clipped surrogate changes the incentive. It never directly clamps the network output."}} />
 
