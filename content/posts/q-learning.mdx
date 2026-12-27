@@ -1,0 +1,68 @@
+---
+title: "Can a Robot Learn From Trial and Error?"
+description: "The robot gets paid when it parks. How does it figure out it should’ve started braking a couple of steps ago?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 12
+nav: "Reinforcement Learning"
+labels:
+  - "Reinforcement Learning/Q-learning"
+tags: [q-learning, robotics]
+---
+
+The robot gets paid when it parks. How does it figure out it should’ve started braking a couple of steps ago?
+
+## Q-learning
+
+We’ll put two rows in a table, one for the approach and one for the bay. Each row has a score for coasting and braking. An early stop earns zero. Coasting through the bay earns zero. Braking in the bay earns one.
+
+Let’s say the first success moves the bay’s braking score halfway from zero to one. On our next approach we coast, earn nothing immediately and reach a state now worth 0.5. Discount that by 0.9 and the target is 0.45. Move halfway there and our coast score becomes 0.225.
+
+That’s one Q-learning update. The catch is we have to try braking in the first place. When both scores are tied our code picks coast, so a completely greedy robot can drive through the bay all afternoon.
+
+## Exploration percent
+
+Set exploration to zero, then try 20%. Compare what the robot learns with how many times it actually parks while exploring. Change the seed if you want a different sequence of attempts.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="Q\gets Q+\alpha(r+\gamma\max_a Q(s\prime,a)-Q)" caption="Move partway towards the reward plus discounted future value." />
+
+<MarimoSection title="Q-learning lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 100, value=20, step=1, label="Exploration percent", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+rng = np.random.default_rng(7)
+Q = np.zeros((2,2))
+wins = 0
+for _ in range(100):
+    for s in range(2):
+        a = rng.integers(2) if rng.random()<k/100 else Q[s].argmax()
+        done = s==1 or a==1
+        r = int(s==1 and a==1)
+        target = r if done else r+.9*Q[1].max()
+        Q[s,a] += .5*(target-Q[s,a])
+        wins += r
+        if done: break
+result = f"**Parks** {wins}/100 · **Approach and bay scores** {Q.round(3).tolist()}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "q-learning", "question": "What future value do we add after an episode ends?", "options": ["The best score in the next episode", "Zero"], "correctIndex": 1, "explanation": "The terminal reward finishes this attempt. The next reset starts a new one."}} />
+
+## Further Reading & Resources
+
+- [Sutton and Barto, Reinforcement Learning](http://incompleteideas.net/book/the-book-2nd.html)
+- [Robotics Concepts resources](/resources)
