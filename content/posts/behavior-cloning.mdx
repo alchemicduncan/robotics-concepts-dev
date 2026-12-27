@@ -12,13 +12,46 @@ tags: [behavior-cloning, robotics]
 
 If you’re really good at staying on the line, how many examples of getting back onto it did you record?
 
-## Behaviour cloning
+## What do we need to record while you drive?
+
+Maybe you’ve managed to get a little robot streaming video to your laptop and you can drive it around using the keyboard. You’ve already got most of what you need to start putting together a training dataset. The bit I’d spend some time on is getting the timing right.
+
+Say we save a picture every tenth of a second. You see the robot veering off the line, reach for the key and send a correction two frames later. If we pair the command with whichever picture arrived at the same instant, we may be teaching the model to correct quite a bit later than we intended.
+
+We’ll sidestep the camera and reaction time for a minute. Our demonstrations will be pairs of numbers, the offset we saw and the correction we wanted. That lets us look at a second problem even with perfectly aligned data.
+
+## How does a good driver produce a bad dataset?
 
 Let’s log distance from the line and how far we steer back at each step. With behaviour cloning we treat the steering command as a label. We can fit a policy with the same supervised learning tools we’d use for any other regression problem.
 
 There’s a catch. If all our examples are within a centimetre of the line, lots of policies fit them and disagree wildly further out. We’ll use a small network of fixed radial basis functions. Each hidden unit responds most strongly near one offset. We’ll fit the output weights by least squares.
 
 Start 8 cm away. Without recovery data the nearby hidden units have barely been trained. Add a demonstration at 8 cm with a correction of −4 cm. The next input will be about 4 cm, so we’d better have a decent example there too.
+
+## What does one of those hidden units do?
+
+Imagine putting a little bell-shaped curve over each centimetre mark on a ruler. The unit centred at 8 cm has a response of one when the robot is at 8 cm. Move a centimetre away and it drops to about 0.61. Move three away and we’re down around 0.011.
+
+Our output is a weighted sum of those responses. We’ll choose weights that make the corrections look like the demonstrations, with a small penalty for large weights. If our training data never gets near 8 cm there’s very little incentive to give the unit sitting out there much of a weight.
+
+Now ask the network to drive itself. A missed correction changes the next observation, which changes the next correction. All of a sudden the robot’s collecting a very different dataset from the one you recorded.
+
+### Response of the unit centred at 8 cm
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Observed offset (cm)</th><th>Activation</th></tr></thead>
+<tbody>
+<tr><td>5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.011</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"1.10%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>6</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.135</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"13.50%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>7</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.607</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"60.70%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>8</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>1</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>9</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.607</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"60.70%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>10</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.135</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"13.50%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>11</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.011</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"1.10%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Follow the curve back towards zero. If all our examples are between −1 and +1, this unit is effectively asleep for the entire training run.
 
 ## Recovery pairs
 
@@ -58,6 +91,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## Would you rather drive another lap or label a mistake?
+
+Let the clone drive in simulation and pause it at a few spots where it gets itself into trouble. Ask the demonstrator what they’d do from those positions. Add those examples to the original dataset, fit the model again and repeat.
+
+That’s the basic idea behind dataset aggregation, often shortened to DAgger. What I like about it is we’re letting the current policy show us where we’re short on examples. I’d still keep a separate set of recovery starts for evaluation. Otherwise it’s pretty easy to get very good at getting back onto the line from exactly 8 cm away.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "behavior-cloning", "question": "Why do small steering mistakes compound?", "options": ["The labels change after training", "The policy visits unfamiliar offsets"], "correctIndex": 0, "explanation": "Earlier commands change which observations the clone has to handle next."}} />
 
