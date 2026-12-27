@@ -1,0 +1,62 @@
+---
+title: "How Does a Robot Know Where It Is?"
+description: "You drive a square, make four nice 90 degree turns and your robot figures it’s right back where it started. So why’s it sitting 20 cm away from the starting line?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 4
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/Wheel odometry"
+tags: [wheel-odometry, robotics]
+---
+
+You drive a square, make four nice 90 degree turns and your robot figures it’s right back where it started. So why’s it sitting 20 cm away from the starting line?
+
+## Wheel odometry
+
+The encoder on a wheel counts rotation. Multiply that count by the wheel circumference and divide by the counts per revolution to estimate distance. One revolution of a wheel with a 20 cm circumference buys us 20 cm of travel, assuming it grips.
+
+Let’s lose 10% of the first 2 metre straight to slip on both wheels. Our encoders still report 2 metres. When we drive the opposite side at full grip we overshoot by 20 cm.
+
+That’s odometry in a nutshell. We keep adding small movements in the direction we think we’re facing. In a real turn even a small difference in slip between wheels can also throw off that direction.
+
+## Slip on first side in percent
+
+<Callout type="tip" title="Try this">
+Try zero slip first. Then move the slip to side 1 instead of side 0. The size of the error stays the same, but where did we end up?
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Wheel odometry lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 30, value=10, step=1, label="Slip on first side in percent", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+estimate, actual = np.zeros(2), np.zeros(2)
+for i in range(4):
+    a = i*np.pi/2
+    step = 200*np.array([np.cos(a),np.sin(a)])
+    estimate += step
+    actual += step*(1-k/100 if i==0 else 1)
+result = f"**Estimated** {estimate.round(1).tolist()} cm · **Actual** {actual.round(1).tolist()} cm"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "wheel-odometry", "question": "Will doubling encoder resolution fix this slip?", "options": ["Yes", "No"], "correctIndex": 1, "explanation": "We can measure wheel rotation more precisely and still be wrong about ground travel."}} />
+
+## Further Reading & Resources
+
+- [Modern Robotics, chapter 13](https://modernrobotics.northwestern.edu/chapters/chapter13/)
+- [Robotics Concepts resources](/resources)
