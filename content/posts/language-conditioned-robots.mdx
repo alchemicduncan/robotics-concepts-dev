@@ -1,0 +1,104 @@
+---
+title: "Can a Robot Understand Language?"
+description: "Did the robot head left because we said “park by the blue box” or because the blue box has always been on the left? We can get a fair way into answering that question by moving a box."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 26
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Vision-language-action models"
+tags: [language-conditioned-robots, robotics]
+---
+
+Did the robot head left because we said “park by the blue box” or because the blue box has always been on the left? We can get a fair way into answering that question by moving a box.
+
+## How much can we learn from a successful demo?
+
+Someone asks a robot to park by the blue box. It turns left, trundles across the room and stops right where it’s supposed to. I’d be pretty happy to get that working. I’d also be awfully curious what would happen if we played back exactly the same camera image and asked for the red one.
+
+When we build a dataset it’s quite easy to leave a few shortcuts lying around. Maybe the blue box lives beside the charging station and we always start from the same spot. A robot could learn to associate the word blue with a left turn without ever looking for anything blue.
+
+Let’s put together a little experiment we can run before committing to collecting a few thousand more demonstrations. We’ll need two boxes, two instructions and a way of resetting the scene.
+
+## What would count as using both inputs?
+
+A vision-language-action model takes visual observations and an instruction and produces actions. A turn in the right direction on one video doesn’t tell us which input mattered. Let’s keep the scene fixed and change just the requested colour. Then keep the words fixed and swap the boxes.
+
+Imagine a shortcut that always turns left for blue and right for red. It gets both instructions right in the original scene. After the swap it gets both wrong. A policy that looks up the requested colour’s current position should handle all four combinations.
+
+We’ll give our toy policies the detected positions directly so we can test the scoring code without downloading a model. These are scripted decisions. To evaluate a trained model, replace them with recorded first turns from matched runs and also report whether each run actually finished at the requested box.
+
+## Following an instruction through the model
+
+Imagine freezing the first camera frame. A vision encoder turns patches of that image into vectors. A tokenizer breaks the instruction into pieces and we look up vectors for those too. In one possible architecture we put those sequences together and let attention mix information between them.
+
+At the output end we still have to turn a model prediction into something the controller understands. For our example we could split steering into left, straight and right and train on the command the demonstrator sent. Other setups predict continuous commands or a short sequence of future actions.
+
+If you’ve worked through [the self-attention walkthrough on AI Concepts](https://aiconcepts.dev/blog/attention-is-all-you-need/), try picturing a query associated with a command attending to both an instruction and a patch of the image. An interesting attention plot gives us somewhere to look. I’d still run the box swap to see whether changing that patch actually changes what the robot does.
+
+### Testing a colour-to-turn shortcut
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Swapped scenes in four trials</th><th>Correct first turns (%)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>100</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>75</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"75.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>50</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>3</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>25</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"25.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>4</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"0.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+We haven’t touched a single weight here. We’ve only changed how often blue appears on the right. A test set that faithfully reproduces the original layout can make our shortcut look absolutely brilliant.
+
+## Blue box position in cm
+
+<Callout type="tip" title="Try this">
+Move blue across the centre. At zero both boxes would overlap, so we’ll flag that case. Try another shortcut that ignores the instruction and always picks the nearest box. What else would you need to vary to catch it?
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Vision-language-action models lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(-80, 80, value=-50, step=1, label="Blue box position in cm", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+def evaluate(blue):
+    if blue==0: return "Boxes overlap. Move the slider off zero."
+    rows = []
+    for x in (blue,-blue):
+        for name,pos in [("blue",x),("red",-x)]:
+            shortcut = -1 if name=="blue" else 1
+            expected = int(np.sign(pos))
+            rows.append(f"Blue at {x:+} cm, request {name} · expected {expected:+}, shortcut {shortcut:+}")
+    return "**Left −1, right +1**\n\n"+"\n\n".join(rows)
+result = evaluate(k)
+mo.md(result)
+```
+
+</MarimoSection>
+
+## What would I record on the next set of runs?
+
+Save the image, exact wording, starting pose, first action and final stopping position. Keep the first action separate from task success. It’s quite possible to pick the right box and then clip a chair on the way over. That’s a different problem from aiming for the wrong box in the first place.
+
+Once the basic swap works, try moving both boxes to the same side at different distances. Now a left or right answer can’t tell us which one the robot picked. That’s a nice example of an evaluation we’ve just outgrown. We’ll need the full trajectory or at least the final distance to each box to answer the question we started with.
+
+## Check Your Intuition
+
+<QuickCheck question={{"id": "language-conditioned-robots", "question": "What isolates the effect of the words?", "options": ["Changing the instruction on the same image", "Moving the boxes and changing the words together"], "correctIndex": 1, "explanation": "Holding the image fixed removes a competing explanation for the changed action."}} />
+
+## Further Reading & Resources
+
+- [Vision-language-action models — reference material](https://arxiv.org/abs/2307.15818)
+- [Robotics Concepts resources](/resources)
