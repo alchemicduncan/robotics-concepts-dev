@@ -1,0 +1,65 @@
+---
+title: "Can a Robot Learn From a Camera?"
+description: "You can see the line plain as day. How much of that picture does our robot actually get to work with? Let’s get away with a single row of pixels for a minute."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 22
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Convolution and steering"
+tags: [camera-steering, robotics]
+---
+
+You can see the line plain as day. How much of that picture does our robot actually get to work with? Let’s get away with a single row of pixels for a minute.
+
+## Convolution and steering
+
+We’ll draw a dark stripe a little right of centre. Slide a three-pixel filter across the row and subtract the middle brightness from the average of its neighbours. A dark pixel between two bright ones scores highly. A patch of uniform grey gives us zero.
+
+Now we have a feature we can train on. We’ll make clean examples at different offsets and fit a linear steering head to predict the normalized offset. Everything here is small enough to train in your browser.
+
+We’ve handed the model the filter. A convolutional neural network can learn filters too. Before spending time training one, let’s see what happens when a narrow shadow looks suspiciously like the marking we’re following.
+
+## Shadow intensity in percent
+
+<Callout type="tip" title="Try this">
+Keep the line at pixel 12 and darken pixel 4. Watch the prediction move while the actual target stays put. Add shadows to the training examples and think about whether one row contains enough information to resolve two identical stripes.
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Convolution and steering lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 100, value=80, step=1, label="Shadow intensity in percent", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+def features(i,shadow=0):
+    pixels = np.ones(17)
+    pixels[i] = .2
+    pixels[4] = min(pixels[4],1-shadow)
+    return np.maximum(0,np.convolve(pixels,[.5,-1,.5],"valid"))
+positions = np.arange(1,16)
+X = np.array([features(i) for i in positions])
+w = np.linalg.lstsq(X,(positions-8)/8,rcond=None)[0]
+prediction = features(12,k/100)@w
+result = f"**Target** +0.50 · **Predicted steering** {prediction:+.2f} · positive turns right"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "camera-steering", "question": "Why can a shadow change the steering command?", "options": ["The physical line moved", "The filter also responds to the shadow"], "correctIndex": 1, "explanation": "The model only receives intensities and has no separate source of lighting information."}} />
+
+## Further Reading & Resources
+
+- [Convolution and steering — reference material](https://arxiv.org/abs/1604.07316)
+- [Robotics Concepts resources](/resources)
