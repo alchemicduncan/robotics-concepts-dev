@@ -12,13 +12,47 @@ tags: [robot-policy, robotics]
 
 So, maybe you’ve been reading about reinforcement learning and wondering what a policy actually looks like. We can write our first one with an if statement.
 
-## Policies and observations
+## What would you put in the driver’s seat?
+
+Maybe you’ve looked through a reinforcement learning example and come across a line that takes an observation, passes it to a policy and gets back an action. That’s generally about the point where I’d like to see what’s actually in those three variables.
+
+Let’s give ourselves a little stretch of track and a parking bay. The **environment** keeps track of where the robot is and updates the physics. The **agent** gets to choose what to do. We get to decide how much of the environment the agent can see, which is a surprisingly consequential little design decision.
+
+For instance, I can tell you the robot’s 40 cm from the bay. I’ve left out the fact that it’s backing away from it. Adding a signed speed to our observation clears that up without making the decision maker any more sophisticated.
+
+## What goes into the braking rule?
 
 Give yourself three buttons. Accelerate, coast or brake. The robot is a metre from the bay. Which button would you push? I’d kinda like to know how fast we’re going first.
 
 At a constant braking acceleration of 50 cm per second squared, stopping from 100 cm per second takes two seconds. Average speed during braking is 50 cm per second, so we’ll use up the whole metre. At half that starting speed we only need 25 cm.
 
 Our policy is a rule for choosing an action given an observation. The simulator applies that action, advances time and returns a new observation and a reward. We’ll award one point for stopping within 5 cm. An episode ends there or when we overshoot or run out of time.
+
+<MathBlock tex="a_t=\pi(d_t,v_t)" caption="The policy maps distance and speed to an action." />
+
+## Walking through one call to the simulator
+
+Start at 100 cm with a speed of 60 cm per second. We need 36 cm to stop, so there’s room to coast. Our rule is happy with the current speed. Over the next 50 milliseconds we travel 3 cm and the simulator hands back 97 cm and 60 cm per second.
+
+We get zero reward. Did we do something wrong? We haven’t given the simulator any reason to pay us yet. This is an important distinction when you start looking through logs. A reward describes what happened under the scoring rule we wrote. It doesn’t tell us what the correct button would have been.
+
+Keep taking those 3 cm steps. Eventually we’re at 37 cm. One more coast and we’re at 34 cm. We’ve skipped right over the spot where we wanted to start braking. Luckily we’ve given ourselves 5 cm to play with.
+
+### What doubling the speed costs us
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Speed (cm/s)</th><th>Stopping distance (cm)</th></tr></thead>
+<tbody>
+<tr><td>20</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"2.78%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>40</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>16</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"11.11%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>60</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>36</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"25.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>80</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>64</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"44.44%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>100</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>100</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"69.44%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>120</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>144</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+At 120 cm per second we’ve already lost this particular game before our first decision. I’d keep an eye on how often we start an episode in a state from which the robot has no chance of succeeding.
 
 ## Speed in cm per second
 
@@ -27,8 +61,6 @@ Try coming in slowly, then double the speed. Edit the update interval to see why
 ```marimo-config
 dependencies = ["numpy"]
 ```
-
-<MathBlock tex="a_t=\pi(d_t,v_t)" caption="The policy maps distance and speed to an action." />
 
 <MarimoSection title="Policies and observations lab" description="Change the slider or edit the Python and rerun the cell.">
 
@@ -58,6 +90,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## Where does the learning come in?
+
+We’ve got an agent, an environment, observations, actions and rewards. So far the only one doing any learning is us. Run this policy another million times and the rule will be exactly the same.
+
+I actually quite like having this version around before training anything. We can run a set of starting speeds through it and record where it fails. If a neural network beats it consistently at 37 cm, I’d be curious whether it’s learnt to account for the time between updates. If it’s parking perfectly from 120 cm per second with a metre to spare, I’d be opening up the simulator first.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "robot-policy", "question": "How does doubling speed affect stopping distance at constant deceleration?", "options": ["It doubles", "It quadruples"], "correctIndex": 0, "explanation": "Stopping time and average speed both double."}} />
 
