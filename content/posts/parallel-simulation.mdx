@@ -1,0 +1,68 @@
+---
+title: "Can We Train Thousands of Robots at Once?"
+description: "Before we go renting a GPU, how much time are we actually spending waiting for the simulator? Let’s see how many robots we can move around in a single NumPy array."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 24
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Vectorized simulation"
+tags: [parallel-simulation, robotics]
+---
+
+Before we go renting a GPU, how much time are we actually spending waiting for the simulator? Let’s see how many robots we can move around in a single NumPy array.
+
+## Vectorized simulation
+
+For one robot we’d update speed from acceleration and then position from speed. Put one robot in each row and we can apply the same operation to the entire batch. We still have to do time step two after time step one. It’s the independent robots we can advance together.
+
+We’ll time 256 steps and count each robot’s step separately. A thousand robots give us 256,000 transitions. If we store 32 observations per transition in 32-bit floats we’ve already got 32,768,000 bytes or 31.25 MiB. That’s before actions, rewards or network activations.
+
+Our timer only covers the position updates. The live lab runs in a browser, so repeat it a few times. This won’t tell us the throughput of a physics engine handling contacts or how quickly a policy will learn.
+
+## Number of robots
+
+<Callout type="tip" title="Try this">
+Compare one robot with a hundred and then a thousand. Change the feature count to 84 times 84 times 3 for an RGB camera. We only calculate that memory footprint, so you can leave your laptop’s RAM alone.
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="M=N\,T\,D\,B" caption="Environments times steps times features times bytes per feature." />
+
+<MarimoSection title="Vectorized simulation lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(1, 1000, value=100, step=1, label="Number of robots", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+from time import perf_counter
+steps, features = 256,32
+x = np.zeros(k,dtype=np.float32)
+v = np.linspace(0,1,k,dtype=np.float32)
+start = perf_counter()
+for _ in range(steps):
+    v += .001
+    x += v*.01
+elapsed = max(perf_counter()-start,1e-6)
+mib = k*steps*features*4/2**20
+result = f"**Measured** {k*steps/elapsed:,.0f} steps/s · **Projected observation storage** {mib:,.2f} MiB"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "parallel-simulation", "question": "Does twice the batch size guarantee twice the throughput?", "options": ["No", "Yes"], "correctIndex": 1, "explanation": "Batching can amortize overhead but each extra row still needs processing and memory."}} />
+
+## Further Reading & Resources
+
+- [Vectorized simulation — reference material](https://gymnasium.farama.org/api/vector/)
+- [Robotics Concepts resources](/resources)
