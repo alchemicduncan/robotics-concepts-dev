@@ -12,13 +12,45 @@ tags: [delivery-robot, robotics]
 
 Ok, our planner found a perfectly good path. Why’s the robot sitting in the doorway? Let’s follow one delivery from the map all the way down to the wheels.
 
-## Autonomous navigation
+## Which part of the robot missed the turn?
+
+You’ve gotten the laser scanner working, you’ve got a map of the building and there’s a nice little line on the screen going right to the delivery bay. Somewhere between drawing that line and actually getting there we seem to have lost a few centimetres.
+
+When a few different pieces of software are involved I find it helpful to pick one decision and work backwards. What did we send the motors? What did the controller think it was correcting? Where did that number come from?
+
+Let’s follow the trip through a single doorway. We’ll give ourselves an overhead view in the simulator so we can see where the robot actually is. One caveat here, the controller doesn’t get that view. Accidentally giving it access to the answer makes for a lovely demo and a fairly frustrating afternoon when you try to reproduce it.
+
+## How much space did we have to begin with?
 
 The planner gives us a waypoint in the middle of a 70 cm opening. Our robot is 40 cm wide, so we have 15 cm to play with on either side. The route looks fine.
 
 Now give the position estimate a 20 cm bias to the right. The local controller sees a robot too far right and commands a left turn. When the estimated error finally reads zero the actual robot is 20 cm left of centre. We’ve just lost 5 cm of clearance.
 
 We’ll model each steering correction as removing half the estimated lateral error before reaching the door. A positive estimate asks for a faster right wheel to turn left. This simplified replay skips the turn dynamics so we can isolate the localization problem.
+
+## Following the first three corrections
+
+Start 10 cm right of centre. Our estimator adds 20 cm, so the controller sees 30. It asks us to take half of that out. We move 15 cm left and end up 5 cm left of centre. At this point we’d fit through the door quite nicely.
+
+The estimator now says we’re 15 cm right. Another 7.5 cm to the left puts us at −12.5 cm. One more correction of −3.75 cm takes us to −16.25 cm. We’ve just crossed the clearance limit while the error reported on our dashboard has been dropping on every single update.
+
+This is why I’d hang onto the estimate, the actual pose from the simulator and the requested motion separately. If all we plot is the controller’s error, it looks like we’ve done a pretty good job.
+
+### Following the centre of the robot
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Corrections applied</th><th>Actual offset (cm)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>10</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"65.59%",width:"34.41%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-5</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"48.38%",width:"17.21%",background:"#d97706"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-12.5</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"22.57%",width:"43.01%",background:"#d97706"}} /></span></div></td></tr>
+<tr><td>3</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-16.25</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"9.67%",width:"55.92%",background:"#d97706"}} /></span></div></td></tr>
+<tr><td>4</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-18.13</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"3.20%",width:"62.39%",background:"#d97706"}} /></span></div></td></tr>
+<tr><td>5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-19.06</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"65.59%",background:"#d97706"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+A negative offset just means left. A negative clearance in the lab means the robot’s footprint would overlap the frame. We stop at the approach here so we can inspect the failure without needing to simulate a collision.
 
 ## Position bias in cm
 
@@ -52,6 +84,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## What would I save from a delivery run?
+
+I’d save the map version, start pose, planned waypoints and the time each sensor sample was taken. Then I’d record which sample each command used. If you’re moving a metre a second, a reading that’s 200 milliseconds old already puts you 20 cm down the track from where you took it.
+
+Try replaying the same trip with the bias removed. Then put it back and halve the controller gain. One fixes the destination of the corrections and the other changes how quickly we get there. Being able to repeat the same bad run is worth quite a bit when you’re trying to tell those two things apart.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "delivery-robot", "question": "What would you check if the log says centred but the body clips the door?", "options": ["Only the route length", "Position estimate against an independent measurement"], "correctIndex": 1, "explanation": "A perfect route can still be tracked in the wrong coordinate frame."}} />
 
