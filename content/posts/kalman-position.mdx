@@ -12,13 +12,47 @@ tags: [kalman-position, robotics]
 
 Our wheels say we’ve gone 2 metres. A position sensor says 1.8. I’d be tempted to split the difference here. How good are those two estimates though?
 
-## Kalman filter
+## How confident are we about that last 20 cm?
+
+So, let’s say you’ve put a range sensor on the front of a robot to help with wheel slip. You’ve gone to the trouble of getting everything wired up and now you have two different answers to what seemed like a fairly straightforward question. Which one do you use?
+
+Before we get into matrices and all the other fun stuff that tends to pop up when you look up Kalman filters, let’s park the robot at a marked spot. Take a hundred readings. Do they bunch up around the mark? Are they all about 5 cm short? Those are two different problems.
+
+The spread gives us a way to talk about repeatability. That consistent 5 cm miss is a bias. If we feed the filter a very repeatable biased sensor and tell it the spread is tiny, it’ll happily give us a very confident wrong answer. We’ll assume we’ve already dealt with the bias.
+
+## Where does the weighting come from?
 
 Suppose our wheel estimate has a standard deviation of 20 cm and the sensor’s is 10 cm. Squaring those gives us variances of 400 and 100 square centimetres. For independent, unbiased Gaussian errors we can combine the estimates using their relative precision.
 
 The Kalman gain is the prediction variance divided by the sum of the two variances. Here that’s 400/500, or 0.8. We take 80% of the 20 cm disagreement off our prediction and end up at 184 cm.
 
 This is the correction half of a scalar Kalman filter. Before the next reading we’d add the movement to the position and its independent process noise variance to our updated variance.
+
+<MathBlock tex="K=\frac{P}{P+R},\quad x^+=x+K(z-x)" caption="P is prediction variance, R is sensor variance and z is the reading." />
+
+## Why do we square the numbers?
+
+Imagine blending the estimates with a dial. At zero we use only the wheels. At one we use only the sensor. Halfway along, an error of 20 cm in the wheel reading contributes 10 cm to the answer. A 10 cm sensor error contributes 5 cm.
+
+Those errors can point in opposite directions. For independent zero-mean errors, the cross term averages away when we square the combined error. That leaves us with 10 squared plus 5 squared, or 125 square centimetres of variance at the halfway setting.
+
+Try the same thing at 0.8. The wheel contribution is down to 4 cm and the sensor contribution is 8 cm. We’ve got 16 plus 64, or 80. Take the square root and that’s about 8.94 cm, better than either estimate on its own. Minimizing that little quadratic is where the gain in the lab comes from.
+
+### Trying different blends
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Sensor weight (%)</th><th>Expected variance (cm²)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>400</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>25</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>231.25</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"57.81%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>50</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>125</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"31.25%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>75</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>81.25</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"20.31%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>80</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>80</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"20.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>100</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>100</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"25.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Look at the last two rows. If we keep turning the dial towards the better sensor we actually start making things worse again. There was still some useful information in the wheels.
 
 ## Sensor uncertainty in cm
 
@@ -27,8 +61,6 @@ Leave both readings alone. Set the slider to 20 to get the simple average, then 
 ```marimo-config
 dependencies = ["numpy"]
 ```
-
-<MathBlock tex="K=\frac{P}{P+R},\quad x^+=x+K(z-x)" caption="P is prediction variance, R is sensor variance and z is the reading." />
 
 <MarimoSection title="Kalman filter lab" description="Change the slider or edit the Python and rerun the cell.">
 
@@ -50,6 +82,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## What happens on the next pass through the loop?
+
+We’ve just ended up at 184 cm with a variance of 80. Now drive another 50 cm. If that movement adds independent uncertainty with a standard deviation of 6 cm, our new prediction is 234 cm and our variance is 80 plus 36, or 116.
+
+Say the next measurement is 230 cm with the same variance of 100 as before. The gain is now 116 divided by 216, about 0.54. We move back a little over 2 cm. Same sensor, same robot, different weight. That’s one of the bits I quite like about this approach. We’ve let the uncertainty travel along with the position.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "kalman-position", "question": "What happens if we make the sensor less precise?", "options": ["Its influence falls", "Its influence rises"], "correctIndex": 0, "explanation": "Increasing measurement variance increases the denominator of the gain."}} />
 
