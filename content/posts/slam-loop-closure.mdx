@@ -1,0 +1,58 @@
+---
+title: "How Does a Robot Navigate an Unknown World?"
+description: "You’ve driven around the building once. How’d we end up with two front doors?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 8
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/SLAM and loop closure"
+tags: [slam-loop-closure, robotics]
+---
+
+You’ve driven around the building once. How’d we end up with two front doors?
+
+## SLAM and loop closure
+
+Each time we spot a doorway we use the robot’s estimated position to put it on the map. Trouble is, we’re also using that map to work out where the robot is. That’s the simultaneous part of simultaneous localization and mapping, or SLAM.
+
+Suppose we recognize the original door after four legs. Our estimated finish is 40 cm east of our start. Snapping the last point back leaves the whole error on one leg. Instead let’s distribute it across four equally reliable measurements.
+
+For a single coordinate with a fixed start and finish, splitting the correction evenly minimizes the sum of squared changes. Each leg loses 10 cm of eastward displacement. The halfway pose moves 20 cm, along with any features we placed from it.
+
+## Drift in cm
+
+Compare the east coordinates before and after closing the loop. Try one very unreliable leg. Would you still divide the correction evenly?
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="SLAM and loop closure lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 100, value=40, step=1, label="Drift in cm", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+east = np.array([0,200,200,0,0.])
+fraction = np.arange(5)/4
+raw = east+k*fraction
+corrected = raw-(raw[-1]-raw[0])*fraction
+result = f"**Before** {raw.tolist()} cm · **After** {corrected.tolist()} cm"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "slam-loop-closure", "question": "What if the two identical doors really are different doors?", "options": ["The map must improve", "We could distort the map"], "correctIndex": 1, "explanation": "A false match forces unrelated locations together. Real systems have to check these matches."}} />
+
+## Further Reading & Resources
+
+- [Thrun, Burgard and Fox, Probabilistic Robotics](https://probabilistic-robotics.org/)
+- [Robotics Concepts resources](/resources)
