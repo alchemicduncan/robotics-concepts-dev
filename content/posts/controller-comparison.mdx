@@ -12,13 +12,45 @@ tags: [controller-comparison, robotics]
 
 After all that training, was it worth replacing the controller we wrote earlier? I’d quite like to see what happened to the runs that didn’t make it into the demo.
 
-## Controller evaluation
+## What are we replacing here?
+
+Suppose someone hands you a trained network that can drive between waypoints. You’ve already got a robot doing deliveries with a controller you wrote yourself. How would you go about deciding whether to put the new one on it?
+
+If we give one robot a shiny new map, a better position estimate and a different planner all at once, we’re going to have a heck of a time figuring out which change helped. Let’s draw a line around just the part that takes a local target and sensor readings and produces wheel commands.
+
+We’ll also keep the update rate the same. A command that takes 80 milliseconds to produce might look fine when the simulator politely waits for us. At 20 updates a second we’ve only got 50 milliseconds before we’re due to start on the next one.
+
+## Which deliveries count?
 
 Let’s take a delivery robot through four rooms. The planner supplies waypoints and the local controller follows them. We’ll compare a hand-written controller with a learned replacement using the same starting poses, maps and sensor conditions.
 
 To work out the scoring before spending time on training, we’ll use illustrative logs. Each pair records seconds and whether there was contact. Our learned controller’s quickest attempt takes six seconds. It also hits the doorway. Should that be in our average?
 
 We’ll count success over every attempt, then compute time over successful runs only. A controller that fails in the tricky rooms gets to skip those long runs in its average. Compare both numbers and look at the matched rooms before picking a winner.
+
+## Following the same four orders
+
+Give both controllers 15 seconds. The classical one finishes rooms zero and one in 10 and 14 seconds. The learned one finishes rooms zero and two in 8 and 12 seconds. They’ve each completed half the work. One averages 12 seconds and the other 10.
+
+I’d be careful telling anyone we’ve saved two seconds per order here. There’s exactly one room where we got two successful deliveries to compare. The learned policy was quicker there. It also made contact in a room the original controller finished without incident.
+
+Extend the deadline to 25 seconds. Now we can compare three matched successes. In the last room the original controller actually wins by two seconds. We haven’t retrained anything and the story’s already a fair bit more interesting.
+
+### When do the deliveries finish?
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Deadline (s)</th><th>Classical successes out of four</th></tr></thead>
+<tbody>
+<tr><td>5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"0.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>10</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>1</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"25.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>14</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>2</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>18</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>2</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>19</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>3</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"75.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>22</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Move the deadline by a second at either side of 19. With only four rooms a single outcome moves the success rate by 25 percentage points. I’d treat this as a test of the scoring code.
 
 ## Time limit in seconds
 
@@ -53,6 +85,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## How many runs can we afford?
+
+Say we have 20 layouts, ten starting poses per layout and five sensor noise seeds. That’s a thousand trips per controller. At 30 seconds apiece we’re looking at a little over 16 hours of simulated time for the pair. Running ten times faster than real time starts looking pretty appealing.
+
+Keep those layout and seed combinations together when comparing results. I’d also hold back a few buildings entirely while tuning the controllers. Repeatedly checking the same four rooms and changing the policy until it wins is a pretty good way to build a robot that’s really good at those four rooms.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "controller-comparison", "question": "Is the lowest mean successful time sufficient to pick a controller?", "options": ["Yes", "No"], "correctIndex": 0, "explanation": "A controller can fail every hard case and look quick on the remaining easy cases."}} />
 
