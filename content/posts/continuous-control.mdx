@@ -12,13 +12,47 @@ tags: [continuous-control, robotics]
 
 You can give a motor every speed between stopped and flat out and still end up alternating between the two. How do we tell the robot we’d quite like a smoother ride?
 
-## Soft Actor-Critic
+## How many buttons would we need?
+
+Say we’d like to control both wheels independently and allow each one 101 speed settings. We could make a button for every combination. That’s 10,201 scores coming out of the network every time we’d like to turn a corner.
+
+Another option is to have the network give us the centre and spread of a distribution for each wheel. We can sample two numbers, squash them into the range the motors accept and send them along. Four outputs sounds pretty appealing all of a sudden.
+
+So where does the “soft” bit in Soft Actor-Critic come in? We’re going to give the policy a reason to keep a few alternatives around even when it’s found one that looks pretty good. That turns out to be a separate question from how smoothly the motors turn.
+
+## What are we rewarding the policy for?
 
 A continuous policy can sample a speed from a distribution. In Soft Actor-Critic the actor balances the critic’s estimate of long-term reward against an entropy term that encourages exploration. Exploring more doesn’t automatically make consecutive commands similar.
 
 Let’s isolate one decision. Our last normalized speed was 0.2 and we’d like 0.8. We’ll charge squared error for missing the target and a second squared error for changing the command. At equal weights the best single command is halfway between the two, at 0.5.
 
 We’ll approximate the soft choice across a grid of speeds by weighting each candidate exponentially by its score divided by temperature. This is a one-step illustration. Full SAC learns critics from replay and fits a continuous actor. We’d include the previous command in its observation to make this penalty predictable.
+
+<MathBlock tex="J=\mathbb E[Q(s,a)-\alpha\log\pi(a\mid s)]" caption="A soft policy objective that rewards both value and entropy." />
+
+## Putting a price on a change of speed
+
+Our last command was 0.2. Jump straight to 0.8 and our tracking error is zero. The squared change is 0.36. Stay put and those two numbers swap places. At 0.5 we pay 0.09 for each, or 0.18 total with equal weights. Half the cost of either extreme.
+
+We can work out the lowest cost command without a network. Multiply the previous speed by the change penalty, add the target and divide by one plus the penalty. A penalty of four gives us (0.8 + 0.8) divided by five, or 0.32. We’ll use that as a check on our numerical experiment.
+
+There’s a difference between finding that single best command and sampling from a distribution that favours it. A higher temperature gives more of the neighbouring commands a look in. It can also introduce quite a bit of variation between consecutive samples.
+
+### Optimal first command
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Change penalty</th><th>Normalized speed</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.8</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.5</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"62.50%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>4</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.32</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"40.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>9</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.26</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"32.50%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>19</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.23</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"28.75%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Read the last row as a warning. We’ve asked for 0.8 and we’ve barely budged from 0.2. We could get a wonderfully smooth trace out of a robot that never gets anywhere.
 
 ## Change penalty
 
@@ -29,8 +63,6 @@ Set the penalty to zero and then to one. Raise the temperature in the code. Look
 ```marimo-config
 dependencies = ["numpy"]
 ```
-
-<MathBlock tex="J=\mathbb E[Q(s,a)-\alpha\log\pi(a\mid s)]" caption="A soft policy objective that rewards both value and entropy." />
 
 <MarimoSection title="Soft Actor-Critic lab" description="Change the slider or edit the Python and rerun the cell.">
 
@@ -56,6 +88,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## Where do the critics fit in?
+
+We’ve been lucky enough to write down a score for every speed. When we’re driving around a room we only get to see the outcome of the command we actually sent. SAC saves those transitions in a replay buffer and learns to estimate the longer-term value of state and action pairs.
+
+A common implementation trains two critics and uses the smaller estimate when building the target to help with overly optimistic values. The actor then learns to favour valuable actions while accounting for entropy. I’d keep a plot of the actual command differences alongside the reward. That’s the thing we originally wanted to improve.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "continuous-control", "question": "What directly discourages a sudden command change in this example?", "options": ["Having continuous actions", "The change penalty"], "correctIndex": 1, "explanation": "A continuous range still lets the actor jump between its extremes."}} />
 
