@@ -12,13 +12,45 @@ tags: [learned-steering, robotics]
 
 We’ve taught our robot when to brake. Kinda useful, although we’ve been nice enough to line it up perfectly for every attempt. What happens if we start it off to one side?
 
-## Learning to steer
+## How do we tell the network where we’d like to go?
+
+So far the robot’s had a pretty cushy job. We’ve lined it up with the bay and taken away the steering wheel. Now let’s put the bay a little to the left and park a box between us and it.
+
+We could feed the network the coordinates of the robot and the bay. Then we’d also need its heading and a way of figuring out what those coordinates mean when we turn around. Instead let’s measure the angle to the target relative to the direction we’re facing. Straight ahead is zero. Thirty degrees left is +1 in our scaled input.
+
+We’ll use our other two inputs to indicate whether something is within 30 cm on either side. We’ve taken quite a bit of information out of the problem. A cardboard box at 29 cm and a wall at 2 cm now look exactly the same to the policy.
+
+## What should we do with the two wheels?
 
 We’ll give the robot a signed goal bearing and two range readings. A goal to the left favours turning left. An obstacle close on the left makes that a fairly poor idea. Our policy gets to pick a left arc, straight ahead or a right arc.
 
 To keep training cheap we’ll score just the next action. Each simulated observation gets a reward for reducing the turn still needed, with a penalty for turning towards a nearby obstacle. This is a contextual bandit, the one-decision version of reinforcement learning.
 
 We’ll sample a command and adjust the three rows of weights with the policy gradient. Subtracting the probability vector from a one-hot copy of the choice gives us the log probability gradient with respect to the scores. The outer product carries it back to each input weight.
+
+## Scoring the options before we train
+
+Say our scaled bearing is +1. We’ll estimate that turning left removes 0.7 of that error, leaving 0.3. The immediate improvement is 0.7. Driving straight buys us nothing and turning right increases the error by 0.7.
+
+Now switch on the left proximity flag. We’ve chosen a penalty of two for turning towards an obstacle. The same left turn is now worth −1.3. All of a sudden going straight looks pretty good, even though it doesn’t fix our heading. If you were expecting the robot to turn right around the box you can probably see the problem already.
+
+The training loop only sees the score of the option it actually sampled. Since there are only three options we can work out the best one ourselves and use that to check what the network learnt.
+
+### How expensive is a bad turn?
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Penalty for turning left</th><th>Left turn score</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.7</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"65.00%",width:"35.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>0.5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.2</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"65.00%",width:"10.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>0.7</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"65.00%",width:"0.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-0.3</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"50.00%",width:"15.00%",background:"#d97706"}} /></span></div></td></tr>
+<tr><td>1.5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-0.8</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"25.00%",width:"40.00%",background:"#d97706"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-1.3</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"65.00%",background:"#d97706"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Compare each bar with the zero we get for driving straight. The point where the preferred command changes came directly from a number we picked when writing the reward.
 
 ## Obstacle distance in cm
 
@@ -61,6 +93,14 @@ mo.md(result)
 ```
 
 </MarimoSection>
+
+## What would it take to get around the box?
+
+We’d have to carry the robot’s new position into the next decision. Turn right for a bit, drive past the box and suddenly we can turn left again. The first action can look pretty terrible in isolation and still be part of a good route.
+
+I’d save the two wheel commands, integrate them over a fixed time interval and recompute both the bearing and the sensor readings. Keep going until we reach the bay, collide or hit a time limit. Now the policy can get credit for what happens several turns later. We’ve also given ourselves a substantially more expensive training problem, which is why I’d get the three-action version working first.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "learned-steering", "question": "What does one-step training leave out?", "options": ["The current sensor inputs", "Consequences several turns later"], "correctIndex": 1, "explanation": "A locally attractive turn might still lead into a dead end."}} />
 
