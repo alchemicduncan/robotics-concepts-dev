@@ -1,0 +1,64 @@
+---
+title: "Did the Robot Learn What We Wanted?"
+description: "I’ve had a robot dive at a soccer ball to get it moving. Turns out we can have a similar problem trying to park."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 15
+nav: "Reinforcement Learning"
+labels:
+  - "Reinforcement Learning/Reward design"
+tags: [reward-hacking, robotics]
+---
+
+I’ve had a robot dive at a soccer ball to get it moving. Turns out we can have a similar problem trying to park.
+
+## Reward design
+
+Give our robot a point for entering the bay and end the episode there. You could drive through at full speed and get full marks. In fairness to the robot, where exactly did we ask it to stop?
+
+Let’s replay two scripted approaches against a few new starting distances. One keeps driving, the other brakes in the centre. We’ll score them once for entering and again for staying inside for several consecutive ticks.
+
+There’s another catch. A sufficiently slow drive-through can satisfy a dwell timer too. We’ll keep a separate check for whether the robot ended up stationary in the bay. That gives us something independent of the training reward to look at.
+
+## Required dwell time in ticks
+
+<Callout type="tip" title="Try this">
+Try a dwell time of two ticks, then four. Change the drive-through speed from 5 to 2 cm per tick. How long can we fool the timer?
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Reward design lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(1, 10, value=3, step=1, label="Required dwell time in ticks", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+def score(start,park):
+    x = np.arange(50)*5-start
+    if park: x = np.minimum(x,0)
+    inside = abs(x)<=5
+    dwell = np.convolve(inside.astype(int),np.ones(k),"valid").max()>=k
+    return [inside.any(),dwell,inside[-1] and x[-1]==x[-2]]
+def evaluate(park):
+    return np.sum([score(d,park) for d in (31,45,58,70)],axis=0).tolist()
+result = f"**Entry, dwell, stopped** out of four · drive through {evaluate(False)} · park {evaluate(True)}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "reward-hacking", "question": "What can satisfy a dwell timer without parking?", "options": ["Only a stopped vehicle", "A slow drive-through"], "correctIndex": 0, "explanation": "Occupancy for a few samples does not imply zero speed."}} />
+
+## Further Reading & Resources
+
+- [Sutton and Barto, Reinforcement Learning](http://incompleteideas.net/book/the-book-2nd.html)
+- [Robotics Concepts resources](/resources)
