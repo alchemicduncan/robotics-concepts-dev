@@ -1,0 +1,74 @@
+---
+title: "How Does a Robot Find the Best Path?"
+description: "Two planners found paths of the same length. Why did one of them go sightseeing first?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 7
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/A-star search"
+tags: [astar-grid, robotics]
+---
+
+Two planners found paths of the same length. Why did one of them go sightseeing first?
+
+## A-star search
+
+Let’s start at the top left and put a wall down column four. We can only move up, down, left or right. Each step costs one. Dijkstra visits cells in order of what we’ve spent getting there.
+
+A* adds a guess at what’s left. Three columns and two rows away? We need at least five moves. A wall may make it longer, which is fine since our estimate is a lower bound.
+
+Here our goal is eight columns away on the same row. If the opening is two rows down we’ll spend eight moves going right and four getting down and back up. Watch how much work goes into finding those twelve steps.
+
+## Opening row
+
+<Callout type="tip" title="Try this">
+Move the gap down the wall. Try replacing the distance estimate with zero. We count cells removed from the queue for expansion, including the goal, and break ties in favour of larger distance travelled.
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="f(n)=g(n)+h(n)" caption="Rank a cell by cost so far plus estimated remaining cost." />
+
+<MarimoSection title="A-star search lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 6, value=2, step=1, label="Opening row", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+import heapq
+def search(weight):
+    queue = [(0,0,0,0)]
+    seen = set()
+    while queue:
+        _, neg, x, y = heapq.heappop(queue)
+        if (x,y) in seen: continue
+        seen.add((x,y))
+        if (x,y)==(8,0): return -neg,len(seen),seen
+        for u,v in [(x+1,y),(x-1,y),(x,y+1),(x,y-1)]:
+            if not (0<=u<=8 and 0<=v<=6): continue
+            if u==4 and v!=k: continue
+            cost = 1-neg
+            heapq.heappush(queue,(cost+weight*(8-u+v),-cost,u,v))
+result = f"**(Steps, visits)** Dijkstra {search(0)[:2]} · A* {search(1)[:2]}"
+def draw(visited):
+    return "\n".join(" ".join("#" if x==4 and y!=k else "*" if (x,y) in visited else "." for x in range(9)) for y in range(7))
+mo.vstack([mo.md(result),mo.md("Stars mark visited cells. The wall is marked with #."),mo.hstack([mo.Html("<pre>"+draw(search(w)[2])+"</pre>") for w in (0,1)])])
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "astar-grid", "question": "Can a wall make Manhattan distance too small on this grid?", "options": ["Yes", "No"], "correctIndex": 0, "explanation": "A detour adds steps the estimate ignores. That still leaves a valid lower bound."}} />
+
+## Further Reading & Resources
+
+- [Red Blob Games, Introduction to A*](https://www.redblobgames.com/pathfinding/a-star/introduction.html)
+- [Robotics Concepts resources](/resources)
