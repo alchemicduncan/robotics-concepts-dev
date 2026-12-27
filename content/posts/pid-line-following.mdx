@@ -12,13 +12,44 @@ tags: [pid-line-following, robotics]
 
 You’ve finally gotten your robot back on the line. Any idea how fast it’s about to cross it?
 
-## PID control
+## Why is keeping a robot on a strip of tape so finicky?
+
+Imagine looking down at a row of little light sensors underneath the front of your robot. We’ve put black tape on a white floor. If the middle sensor goes dark, great. If the one on the left goes dark, we need to turn left. How hard could this be?!
+
+Try writing that as a couple of if statements. It’ll probably work quite nicely at low speed. Now double the speed without changing how often you read the sensors. Each time the program gets around to checking, we’ve gone twice as far. By the time we notice we’re back over the tape we may already be pointed across it.
+
+What I’d like to know is how far we are from the line, how we got there and which way we’re headed. Those are pretty much the three pieces of information a **proportional, integral and derivative** controller uses.
+
+## Why steering harder only gets us so far
 
 Let’s put the line at zero and start 10 cm to the right. A proportional controller multiplies that error by a gain and steers left. Once the error is zero the correction disappears. Unfortunately we’re still moving sideways.
 
 The derivative term looks at how quickly the error is changing. If we’re coming in hot it can back off early. The integral term keeps track of accumulated error, handy if one motor consistently pulls us off course.
 
 We’ll model steering as lateral acceleration with a small constant bias. It’s a handy way of separating the three terms before worrying about how to turn that acceleration into motor commands.
+
+<MathBlock tex="u=-K_p e-K_i\int e\,dt-K_d\dot e" caption="Positive error means we need a negative correction." />
+
+## What are we actually adding together?
+
+For a concrete example, let’s say our last three readings were 6, 4 and 2 cm to the right, spaced a tenth of a second apart. Our current error is positive 2. Our rate of change is (2 − 4) divided by 0.1, or negative 20 cm per second. We’re still on the wrong side, but we’re making pretty good time getting back!
+
+Say the accumulated error is 1.2 cm seconds. Using gains of 12, 2 and 4 in the simplified model below gives us contributions of −24, −2.4 and +80. Add them up and the controller is already asking for acceleration to the right. That initially struck me as a pretty odd thing to ask for when we’re still right of the line. It’s braking the sideways movement we’ve already built up.
+
+### Same position, different approach
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Lateral speed (cm/s)</th><th>Correction (cm/s²)</th></tr></thead>
+<tbody>
+<tr><td>-20</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>53.6</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"66.50%",width:"33.50%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>-10</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>13.6</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"66.50%",width:"8.50%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-26.4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"50.00%",width:"16.50%",background:"#d97706"}} /></span></div></td></tr>
+<tr><td>10</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-66.4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"25.00%",width:"41.50%",background:"#d97706"}} /></span></div></td></tr>
+<tr><td>20</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-106.4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"66.50%",background:"#d97706"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Keep the error and integral fixed. The more quickly we’re moving away from the tape, the more aggressively we’d like to turn back. Notice where the sign changes.
 
 ## Proportional gain
 
@@ -27,8 +58,6 @@ Set kd to zero and watch the peak overshoot. Restore it and set ki to zero inste
 ```marimo-config
 dependencies = ["numpy"]
 ```
-
-<MathBlock tex="u=-K_p e-K_i\int e\,dt-K_d\dot e" caption="Positive error means we need a negative correction." />
 
 <MarimoSection title="PID control lab" description="Change the slider or edit the Python and rerun the cell.">
 
@@ -56,6 +85,16 @@ mo.vstack([mo.md(result), mo.Html(f'<svg viewBox="0 0 500 160" width="100%" aria
 ```
 
 </MarimoSection>
+
+## What happens when the motor’s already flat out?
+
+Say our controller asks for another 10% and we’re already at full power. The motor can’t do a whole lot about that. Meanwhile the integral keeps adding error on every pass. When we finally make the turn we may have quite a backlog to work through. This is called **integral windup**.
+
+One approach is to stop accumulating whenever the output is saturated and the error would push it further in that direction. Let it unwind when the sign reverses. I’d log the requested command alongside what we actually sent to the motor. Otherwise you can spend a fair bit of time tuning gains for a command the robot never received.
+
+There’s a similar gotcha with the derivative. A one-centimetre change over 10 milliseconds looks like a metre per second. Check what a stationary sensor reports before assuming the robot’s developed a rather impressive turn of speed.
+
+## Check Your Intuition
 
 <QuickCheck question={{"id": "pid-line-following", "question": "Which term can still push back against a steady bias at zero error and zero speed?", "options": ["Proportional", "Integral"], "correctIndex": 1, "explanation": "The accumulated error can remain nonzero even when the current error vanishes."}} />
 
