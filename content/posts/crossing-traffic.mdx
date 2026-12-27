@@ -1,0 +1,61 @@
+---
+title: "How Does a Robot Avoid Moving Obstacles?"
+description: "Sometimes the easiest way around an obstacle is to sit there for half a second. How would we get our robot to figure that out?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 9
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/Local motion planning"
+tags: [crossing-traffic, robotics]
+---
+
+Sometimes the easiest way around an obstacle is to sit there for half a second. How would we get our robot to figure that out?
+
+## Local motion planning
+
+Two paths cross a metre ahead. Our robot travels a metre a second and a cart starts a metre to the side. At the same speed both arrive after one second. Looking only at where the cart is right now would make the route look lovely and clear.
+
+We’ll try a few launch delays. For each one, predict both positions every hundredth of a second and keep the smallest separation. If each vehicle has a radius of 15 cm we need more than 30 cm between centres.
+
+For a half-second delay at equal speeds the closest approach occurs at 1.25 seconds. Both centres are 25 cm from the crossing, giving about 35 cm of separation. Checking only the instant we cross would overestimate that clearance.
+
+## Cart speed in cm per second
+
+<Callout type="tip" title="Try this">
+Speed up the cart. Compare each delay’s minimum separation. These samples assume instant acceleration and constant cart speed, so use them as a simulation exercise only.
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Local motion planning lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(20, 200, value=100, step=1, label="Cart speed in cm per second", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+t = np.linspace(0,6,601)
+def clearance(wait):
+    x = -100+100*np.maximum(0,t-wait)
+    y = -100+k*t
+    return np.hypot(x,y).min()
+result = " · ".join(f"**{w}s delay** {clearance(w):.1f} cm" for w in [0,.5,1])
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "crossing-traffic", "question": "Do intersecting paths guarantee a collision?", "options": ["No", "Yes"], "correctIndex": 0, "explanation": "The vehicles also have to be close at the same time."}} />
+
+## Further Reading & Resources
+
+- [Modern Robotics, chapter 13](https://modernrobotics.northwestern.edu/chapters/chapter13/)
+- [Robotics Concepts resources](/resources)
