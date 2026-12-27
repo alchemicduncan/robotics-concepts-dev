@@ -1,0 +1,62 @@
+---
+title: "When Should a Robot Use a Learned Policy?"
+description: "After all that training, was it worth replacing the controller we wrote earlier? I’d quite like to see what happened to the runs that didn’t make it into the demo."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 17
+nav: "Reinforcement Learning"
+labels:
+  - "Reinforcement Learning/Controller evaluation"
+tags: [controller-comparison, robotics]
+---
+
+After all that training, was it worth replacing the controller we wrote earlier? I’d quite like to see what happened to the runs that didn’t make it into the demo.
+
+## Controller evaluation
+
+Let’s take a delivery robot through four rooms. The planner supplies waypoints and the local controller follows them. We’ll compare a hand-written controller with a learned replacement using the same starting poses, maps and sensor conditions.
+
+To work out the scoring before spending time on training, we’ll use illustrative logs. Each pair records seconds and whether there was contact. Our learned controller’s quickest attempt takes six seconds. It also hits the doorway. Should that be in our average?
+
+We’ll count success over every attempt, then compute time over successful runs only. A controller that fails in the tricky rooms gets to skip those long runs in its average. Compare both numbers and look at the matched rooms before picking a winner.
+
+## Time limit in seconds
+
+<Callout type="tip" title="Try this">
+Change the deadline from 15 to 25 seconds. Check which rooms each controller finished. Replace the example logs with your own paired trials when you have them.
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Controller evaluation lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(5, 30, value=15, step=1, label="Time limit in seconds", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+classic = [(10,0),(14,0),(19,0),(22,0)]
+learned = [(8,0),(6,1),(12,0),(24,0)]
+def report(log):
+    ids = [i for i,(t,hit) in enumerate(log) if t<=k and not hit]
+    avg = np.mean([log[i][0] for i in ids]) if ids else None
+    return f"rooms {ids}, contacts {sum(h for _,h in log)}, mean {avg if ids else 'unavailable'}"
+result = f"**Classical** {report(classic)} · **Learned** {report(learned)}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "controller-comparison", "question": "Is the lowest mean successful time sufficient to pick a controller?", "options": ["Yes", "No"], "correctIndex": 0, "explanation": "A controller can fail every hard case and look quick on the remaining easy cases."}} />
+
+## Further Reading & Resources
+
+- [Sutton and Barto, Reinforcement Learning](http://incompleteideas.net/book/the-book-2nd.html)
+- [Robotics Concepts resources](/resources)
