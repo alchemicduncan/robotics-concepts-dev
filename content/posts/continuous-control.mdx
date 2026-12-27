@@ -1,0 +1,65 @@
+---
+title: "How Do Robots Learn Smooth Movements?"
+description: "You can give a motor every speed between stopped and flat out and still end up alternating between the two. How do we tell the robot we’d quite like a smoother ride?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 20
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Soft Actor-Critic"
+tags: [continuous-control, robotics]
+---
+
+You can give a motor every speed between stopped and flat out and still end up alternating between the two. How do we tell the robot we’d quite like a smoother ride?
+
+## Soft Actor-Critic
+
+A continuous policy can sample a speed from a distribution. In Soft Actor-Critic the actor balances the critic’s estimate of long-term reward against an entropy term that encourages exploration. Exploring more doesn’t automatically make consecutive commands similar.
+
+Let’s isolate one decision. Our last normalized speed was 0.2 and we’d like 0.8. We’ll charge squared error for missing the target and a second squared error for changing the command. At equal weights the best single command is halfway between the two, at 0.5.
+
+We’ll approximate the soft choice across a grid of speeds by weighting each candidate exponentially by its score divided by temperature. This is a one-step illustration. Full SAC learns critics from replay and fits a continuous actor. We’d include the previous command in its observation to make this penalty predictable.
+
+## Change penalty
+
+<Callout type="tip" title="Try this">
+Set the penalty to zero and then to one. Raise the temperature in the code. Look at the spread as well as the average. A large penalty can make a robot awfully reluctant to brake.
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="J=\mathbb E[Q(s,a)-\alpha\log\pi(a\mid s)]" caption="A soft policy objective that rewards both value and entropy." />
+
+<MarimoSection title="Soft Actor-Critic lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 20, value=4, step=1, label="Change penalty", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+u = np.linspace(0,1,501)
+temperature = .03
+score = -(u-.8)**2-k*(u-.2)**2
+p = np.exp((score-score.max())/temperature)
+p /= p.sum()
+mean = p@u
+spread = np.sqrt(p@((u-mean)**2))
+result = f"**Best speed** {u[score.argmax()]:.2f} · **Soft mean** {mean:.2f} · **Standard deviation** {spread:.2f}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "continuous-control", "question": "What directly discourages a sudden command change in this example?", "options": ["Having continuous actions", "The change penalty"], "correctIndex": 1, "explanation": "A continuous range still lets the actor jump between its extremes."}} />
+
+## Further Reading & Resources
+
+- [Soft Actor-Critic — reference material](https://arxiv.org/abs/1801.01290)
+- [Robotics Concepts resources](/resources)
