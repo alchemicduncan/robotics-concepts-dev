@@ -1,0 +1,67 @@
+---
+title: "What Is a Policy?"
+description: "So, maybe you’ve been reading about reinforcement learning and wondering what a policy actually looks like. We can write our first one with an if statement."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 11
+nav: "Reinforcement Learning"
+labels:
+  - "Reinforcement Learning/Policies and observations"
+tags: [robot-policy, robotics]
+---
+
+So, maybe you’ve been reading about reinforcement learning and wondering what a policy actually looks like. We can write our first one with an if statement.
+
+## Policies and observations
+
+Give yourself three buttons. Accelerate, coast or brake. The robot is a metre from the bay. Which button would you push? I’d kinda like to know how fast we’re going first.
+
+At a constant braking acceleration of 50 cm per second squared, stopping from 100 cm per second takes two seconds. Average speed during braking is 50 cm per second, so we’ll use up the whole metre. At half that starting speed we only need 25 cm.
+
+Our policy is a rule for choosing an action given an observation. The simulator applies that action, advances time and returns a new observation and a reward. We’ll award one point for stopping within 5 cm. An episode ends there or when we overshoot or run out of time.
+
+## Speed in cm per second
+
+Try coming in slowly, then double the speed. Edit the update interval to see why waiting until the exact braking distance can be a bit optimistic.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MathBlock tex="a_t=\pi(d_t,v_t)" caption="The policy maps distance and speed to an action." />
+
+<MarimoSection title="Policies and observations lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(10, 150, value=100, step=1, label="Speed in cm per second", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+distance, speed, dt = 100., float(k), .05
+actions = []
+for _ in range(200):
+    if (speed==0 and abs(distance)<=5) or distance < -5: break
+    stop = speed**2/100
+    a = -50 if distance<=stop else (50 if speed<60 else 0)
+    actions.append({-50:"brake",0:"coast",50:"accelerate"}[a])
+    new = max(0,speed+a*dt)
+    distance -= (speed+new)*dt/2
+    speed = new
+reward = int(abs(distance)<=5 and speed==0)
+result = f"**First command** {actions[0]} · **Remaining** {distance:.1f} cm · **Reward** {reward}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+<QuickCheck question={{"id": "robot-policy", "question": "How does doubling speed affect stopping distance at constant deceleration?", "options": ["It doubles", "It quadruples"], "correctIndex": 0, "explanation": "Stopping time and average speed both double."}} />
+
+## Further Reading & Resources
+
+- [Sutton and Barto, Reinforcement Learning](http://incompleteideas.net/book/the-book-2nd.html)
+- [Robotics Concepts resources](/resources)
