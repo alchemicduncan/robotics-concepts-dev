@@ -1,0 +1,100 @@
+---
+title: "How Does a Robot Build a Map?"
+description: "There’s a wall a metre in front of us. What can we say about the metre behind it? That question gets a bit more interesting when you’re about to plan a route through it."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 6
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/Occupancy grids"
+tags: [occupancy-grid, robotics]
+---
+
+There’s a wall a metre in front of us. What can we say about the metre behind it? That question gets a bit more interesting when you’re about to plan a route through it.
+
+## Why would we bother mapping empty space?
+
+Imagine taking a scan of your kitchen and drawing a dot everywhere the laser hit something. You can probably pick out the cupboards and the table. Now hand that picture to a robot and ask it to find somewhere to drive.
+
+There’s a rather large patch with no dots underneath the table. There’s another one on the other side of the fridge. I’d be a little hesitant to tell the robot those were equally good options! We’ve lost a useful bit of information by keeping just the endpoints. We actually know something about the path each beam took to get there.
+
+An **occupancy grid** lets us keep that information in a fairly boring two-dimensional array. Pick a cell size, put an origin somewhere convenient and give each cell a number describing how likely we think it is to contain an obstacle.
+
+## Following a single beam across the floor
+
+Let’s take a strip of ten cells and start with even odds of each being occupied. A laser beam crosses the first six and hits something in the seventh. We’ve got evidence for free space along the way and an obstacle at the end.
+
+We’ll give a crossed cell odds of 1 to 3 and a hit odds of 3 to 1. Turning odds back into probabilities gives us 25% and 75%. Beyond the wall the odds stay even.
+
+Adding log odds lets us accumulate evidence with addition. These numbers are illustrative. Counting the same noisy scan ten times as independent evidence can make us awfully confident about a wall that isn’t there.
+
+<MathBlock tex="\ell=\log\frac{p}{1-p}" caption="Even odds correspond to zero log odds." />
+
+## What if the next scan disagrees?
+
+Say a person walks through our beam. We’ve just marked a cell as probably occupied. A second later they’re gone and the beam passes straight through. Would we really want to keep driving around an imaginary person for the rest of the afternoon?
+
+Starting with even odds, the first hit multiplies our odds by three. A free reading divides them by three. We’re right back where we started. A second free reading takes us to one in three odds, or a one in four probability of occupancy. Notice how easy it is to mix up those last two numbers.
+
+You can also see why folks put limits on the accumulated evidence. After a thousand matching scans of a closed door, how long do we want to wait for our robot to figure out we’ve opened it?
+
+### Repeated hits on one cell
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Hits</th><th>Occupied probability (%)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>50</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"50.21%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>75</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"75.31%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>90</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"90.37%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>3</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>96.43</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"96.83%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>4</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>98.78</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"99.19%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>99.59</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+These are the numbers we get by multiplying the odds by three each time. If all five hits came from the same reflection on a shiny surface, that last figure ought to make us a little uncomfortable.
+
+## Hit cell
+
+Move the hit towards the scanner. Now multiply the evidence by two to model another matching scan. Which cells stay at 50%?
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Occupancy grids lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(1, 9, value=6, step=1, label="Hit cell", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+cells = np.arange(10)
+evidence = np.where(cells<k,-1,np.where(cells==k,1,0))
+log_odds = evidence*np.log(3)
+p = 1/(1+np.exp(-log_odds))
+result = " **·** ".join(f"{v:.0%}" for v in p)
+mo.md(result)
+```
+
+</MarimoSection>
+
+## How much RAM does a floor plan need?
+
+Take a 20 by 20 metre room. At 10 cm resolution we’re storing 200 rows of 200 cells. Give each one a four-byte floating point number and we’re at 160 KB. Drop to 1 cm and suddenly we’re at 16 MB for the same room.
+
+That’s just one layer. A planner may also want a copy showing how close each cell is to an obstacle, plus somewhere to record which cells it’s visited. Before buying a bigger board I’d work out the narrowest gap we actually need to represent. We may be spending a fair bit of memory drawing details the robot can’t fit through anyway.
+
+## Check Your Intuition
+
+<QuickCheck question={{"id": "occupancy-grid", "question": "Where should an unseen cell start with our even prior?", "options": ["0% occupied", "50% occupied"], "correctIndex": 1, "explanation": "Free space needs evidence. A cell behind the hit received none."}} />
+
+## Further Reading & Resources
+
+- [Thrun, Burgard and Fox, Probabilistic Robotics](https://probabilistic-robotics.org/)
+- [Robotics Concepts resources](/resources)
