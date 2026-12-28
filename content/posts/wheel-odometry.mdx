@@ -28,6 +28,24 @@ Let’s lose 10% of the first 2 metre straight to slip on both wheels. Our encod
 
 That’s odometry in a nutshell. We keep adding small movements in the direction we think we’re facing. In a real turn even a small difference in slip between wheels can also throw off that direction.
 
+## Which side of the square did we slip on?
+
+Have a look at the last frame first. If all I gave you was a robot sitting 20 cm left of its starting point, would you have guessed the problem happened right at the beginning?
+
+<RerunViewer
+  src="/recordings/wheel-odometry.rrd"
+  title="Two versions of the same drive"
+  description="Stop at the first corner, then skip to the finish."
+  caption="Simulation. Blue shows wheel odometry. Orange shows simulated ground truth. The graph is the distance between them."
+  timePanel="expanded"
+  height={540}
+  deferLoad
+/>
+
+Back up to two seconds. The encoder has counted 200 cm and the chassis has moved 180. Now watch the graph through the next three sides. It stays flat. The difference is still there even when one trail’s drawn right over the other along the same stretch of floor.
+
+That’s a useful distinction when you’re trying to track down a bad run. I’d start looking where the error started growing. We can do that here because the simulator gives us an independent position to compare against. On the actual robot we’d have to get that from somewhere.
+
 ## What if we’re off by just one degree?
 
 Let’s have both wheels grip perfectly on the straights. This time we’ll take the first corner a degree too wide and come out pointed one degree away from where we think we’re headed. We’ll keep that error for a single long stretch of hallway.
