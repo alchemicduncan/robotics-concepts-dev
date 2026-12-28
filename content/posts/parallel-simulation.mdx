@@ -1,0 +1,108 @@
+---
+title: "Can We Train Thousands of Robots at Once?"
+description: "Before we go renting a GPU, how much time are we actually spending waiting for the simulator? Let’s see how many robots we can move around in a single NumPy array."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 24
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Vectorized simulation"
+tags: [parallel-simulation, robotics]
+---
+
+Before we go renting a GPU, how much time are we actually spending waiting for the simulator? Let’s see how many robots we can move around in a single NumPy array.
+
+## What’s actually running in parallel?
+
+Maybe you’ve seen a video of a few thousand robots all falling over at slightly different times. It’s a pretty entertaining way of watching a policy train. What I was curious about is how much of that work we can do before we need to start spinning up a bunch of machines.
+
+Let’s give each robot a position and a velocity. We could create a thousand Python objects and call an update method on each one. Or we could put all the positions in one array and all the velocities in another and hand the whole operation to NumPy.
+
+That second version is vectorized. We’ve moved the loop over robots out of Python. It doesn’t mean we’ve suddenly acquired a thousand CPU cores. That distinction matters when we start comparing the numbers coming out of the timer.
+
+## Where does the batch dimension go?
+
+For one robot we’d update speed from acceleration and then position from speed. Put one robot in each row and we can apply the same operation to the entire batch. We still have to do time step two after time step one. It’s the independent robots we can advance together.
+
+We’ll time 256 steps and count each robot’s step separately. A thousand robots give us 256,000 transitions. If we store 32 observations per transition in 32-bit floats we’ve already got 32,768,000 bytes or 31.25 MiB. That’s before actions, rewards or network activations.
+
+Our timer only covers the position updates. The live lab runs in a browser, so repeat it a few times. This won’t tell us the throughput of a physics engine handling contacts or how quickly a policy will learn.
+
+<MathBlock tex="M=N\,T\,D\,B" caption="Environments times steps times features times bytes per feature." />
+
+## What else has to fit alongside the robot?
+
+Say our policy takes 32 inputs and we collect 256 steps from 1,000 copies of the environment. The observation buffer has three dimensions. Pick a time step, pick a robot and you’ve got the 32 numbers that went into that particular decision.
+
+We’ll also want the action, reward and a flag telling us whether the episode finished. If we’re training PPO we may have saved the old log probability and value estimate as well. Add five 32-bit scalars per transition and we’re up another 5,120,000 bytes. Continuous actions with several motors will want a bit more room.
+
+Now swap those 32 inputs for a little 84 by 84 colour image. At four bytes per channel the observations alone come out to about 20.2 GiB. Keeping the raw pixels as bytes until we need them brings that down to about 5 GiB. Same number of simulated robots!
+
+### Observation storage at 256 steps
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Robots</th><th>32 floats per observation (MiB)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.03125</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"0.10%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>32</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>1</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"3.20%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>128</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>4</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"12.80%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>256</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>8</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"25.60%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>512</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>16</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"51.20%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1000</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>31.25</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+This one scales beautifully in the least helpful direction. Double the robots and we know exactly what happens to the buffer. The speedup’s a little less predictable.
+
+## Number of robots
+
+<Callout type="tip" title="Try this">
+Compare one robot with a hundred and then a thousand. Change the feature count to 84 times 84 times 3 for an RGB camera. We only calculate that memory footprint, so you can leave your laptop’s RAM alone.
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Vectorized simulation lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(1, 1000, value=100, step=1, label="Number of robots", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+from time import perf_counter
+steps, features = 256,32
+x = np.zeros(k,dtype=np.float32)
+v = np.linspace(0,1,k,dtype=np.float32)
+start = perf_counter()
+for _ in range(steps):
+    v += .001
+    x += v*.01
+elapsed = max(perf_counter()-start,1e-6)
+mib = k*steps*features*4/2**20
+result = f"**Measured** {k*steps/elapsed:,.0f} steps/s · **Projected observation storage** {mib:,.2f} MiB"
+mo.md(result)
+```
+
+</MarimoSection>
+
+## Would I pay for a GPU yet?
+
+I’d time physics, policy inference, moving observations around and the training update separately. Suppose simulation takes 80 milliseconds and inference takes 20. Make inference ten times faster and the whole batch still takes 82 milliseconds. We’ve spent money on a tenfold improvement in one piece and barely gotten a 1.22 times speedup overall.
+
+One other thing I’d keep fixed is the number of transitions when comparing learning curves. A thousand updates with 1,000 environments is a rather different amount of experience from a thousand updates with ten. I’d plot success against both elapsed time and total steps before deciding which machine to rent.
+
+## Check Your Intuition
+
+<QuickCheck question={{"id": "parallel-simulation", "question": "Does twice the batch size guarantee twice the throughput?", "options": ["No", "Yes"], "correctIndex": 1, "explanation": "Batching can amortize overhead but each extra row still needs processing and memory."}} />
+
+## Further Reading & Resources
+
+- [Vectorized simulation — reference material](https://gymnasium.farama.org/api/vector/)
+- [Robotics Concepts resources](/resources)
