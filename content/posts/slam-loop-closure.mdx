@@ -28,6 +28,24 @@ Suppose we recognize the original door after four legs. Our estimated finish is 
 
 For a single coordinate with a fixed start and finish, splitting the correction evenly minimizes the sum of squared changes. Each leg loses 10 cm of eastward displacement. The halfway pose moves 20 cm, along with any features we placed from it.
 
+## Wait, are we moving the building?
+
+We’ve parked the robot. Everything you’re about to see move is a position we’ve already written down. I’m stretching the correction over six seconds so we can follow what happens to each of those old measurements.
+
+<RerunViewer
+  src="/recordings/slam-loop-closure.rrd"
+  title="A loop closure in slow motion"
+  description="Follow the corner opposite the start between seconds 2 and 8."
+  caption="Simulation. Orange is the original path in the map. Blue is the revised path. The orange graph measures how far the halfway pose has shifted."
+  timePanel="expanded"
+  height={540}
+  deferLoad
+/>
+
+At five seconds we’ve applied half the correction. The two ends are still 20 cm apart and we’ve shifted the halfway pose by 10 cm. By the end the gap is gone and that pose has moved 20 cm. Imagine we’d marked a fire extinguisher on the wall using that pose. Where should we draw it now?
+
+This is an interpolation between the two solutions to our little example. The clock here tells us how far through the illustration we are. It doesn’t tell us how long a SLAM optimizer took to run.
+
 ## What would it cost to put the whole error on the last leg?
 
 We’ll charge ourselves the square of each change we make to a measured displacement. Put all 40 cm on the final leg and we pay 1,600 square centimetres. Split it across two legs and we’re down to 800. Four changes of 10 cm cost us 400.
