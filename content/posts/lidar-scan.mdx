@@ -30,6 +30,24 @@ Below we intersect each beam with the plane of a flat target. At that plane the 
 
 <MathBlock tex="(x,y)=(r\cos\theta,r\sin\theta)" caption="Forward and left components of a range reading." />
 
+## How did we lose the post again?!
+
+We’ll leave everything in the room alone and gradually reduce the angle between beams from ten degrees to two. I’d have expected the post to be pretty easy to see once we’d picked it up the first time.
+
+<RerunViewer
+  src="/recordings/lidar-scan.rrd"
+  title="Scanning a stationary target"
+  description="Compare 8.75 seconds with the final frame at 10 seconds."
+  caption="Simulation. The orange strip is 6 cm wide. Green rays hit it. The graph measures sideways miss distance at the target plane."
+  timePanel="expanded"
+  height={540}
+  deferLoad
+/>
+
+At 8.75 seconds we’re down to three degrees. One ray lands about 10.5 cm along the wall, well inside the strip running from 7 to 13 cm. At two degrees the closest rays land at about 6.98 and 13.99 cm. We’ve managed to miss it by a fraction of a millimetre on one side.
+
+The replay zooms in on the central eleven rays. Watch for the blue curve dropping below the orange 3 cm threshold. In the lab you can check the hit angles for the full scan and see just how sensitive this particular miss is to where we put the post.
+
 ## Can we make an object disappear without moving it?
 
 Take two rays separated by one degree. At one metre the second ray lands about 17 mm from the first on a wall facing us. Walk another nine metres away and the gap is about 17 cm. We haven’t touched anything on the scanner.
