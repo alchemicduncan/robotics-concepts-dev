@@ -6,6 +6,7 @@ import { createConceptsMdxOptions } from "@concepts-run/kit/marimo";
 import { PostShellView } from "@concepts-run/kit/ui";
 import { mdxComponents } from "@/components/mdx-components";
 import { getPost, getPosts } from "@/lib/content";
+import { SITE_URL } from "@/lib/site";
 
 export function generateStaticParams() {
   const posts = getPosts();
@@ -26,6 +27,11 @@ export async function generateMetadata({
   return {
     title: post.title,
     description: post.description,
+    alternates: {
+      types: {
+        "text/markdown": `${SITE_URL}/agent/posts/${post.slug}.md`,
+      },
+    },
   };
 }
 
@@ -53,7 +59,12 @@ export default async function BlogPostPage({
   if (!post) notFound();
 
   return (
-    <PostShellView post={post} LinkComponent={Link}>
+    <PostShellView
+      post={post}
+      site="robotics"
+      siteUrl={SITE_URL}
+      LinkComponent={Link}
+    >
       <MDXRemote
         source={post.content}
         components={mdxComponents}

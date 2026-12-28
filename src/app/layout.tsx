@@ -44,6 +44,18 @@ export default function RootLayout({
     >
       <head>
         <meta name="color-scheme" content="light dark" />
+        <link
+          rel="alternate"
+          type="text/plain"
+          title="llms.txt"
+          href="/llms.txt"
+        />
+        <link
+          rel="alternate"
+          type="application/json"
+          title="AI Agent Index"
+          href="/agent/index.json"
+        />
         <script dangerouslySetInnerHTML={{ __html: THEME_FOUC_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
