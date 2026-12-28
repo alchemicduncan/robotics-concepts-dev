@@ -28,6 +28,24 @@ Let’s replay two scripted approaches against a few new starting distances. One
 
 There’s another catch. A sufficiently slow drive-through can satisfy a dwell timer too. We’ll keep a separate check for whether the robot ended up stationary in the bay. That gives us something independent of the training reward to look at.
 
+## Would you give both robots a point?
+
+I’ve put the two runs in separate lanes so we can see both robots. They start 45 cm out and move 5 cm per tick. The grey lines mark the edges of the bay. Pause when they get to the middle and try picking the one that’s going to park.
+
+<RerunViewer
+  src="/recordings/reward-hacking.rrd"
+  title="Parking versus passing through"
+  description="At 4.5 seconds both positions read zero. Advance two more ticks."
+  caption="Simulation. Orange drives through. Blue stops. Each half-second of replay represents one simulation tick."
+  timePanel="expanded"
+  height={540}
+  deferLoad
+/>
+
+At the next tick the orange robot is right on the far edge. It’s just managed three consecutive samples in the bay, exactly the same as the blue one. Another tick and it’s out the other side. Both got full marks if we stopped counting at three.
+
+This is why I’d keep recording for a little while after we award the point. A replay that cuts off on the first success makes for a much nicer looking parking demo, although it leaves out the bit we really needed to see.
+
 ## How long is three ticks anyway?
 
 Take a bay that goes from −5 cm to +5 cm and a robot moving 5 cm per update. If we land right on the first edge we get a sample at −5, another at zero and a third at +5. Three consecutive readings in the bay. We can collect our point and carry on down the hallway.
