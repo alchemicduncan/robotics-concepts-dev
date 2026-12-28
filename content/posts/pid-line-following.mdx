@@ -30,6 +30,24 @@ We’ll model steering as lateral acceleration with a small constant bias. It’
 
 <MathBlock tex="u=-K_p e-K_i\int e\,dt-K_d\dot e" caption="Positive error means we need a negative correction." />
 
+## Which robot would you put your money on?
+
+If we stopped the test the instant a robot got back to the tape, we could make a pretty good case for leaving the derivative term out altogether. Let’s keep the simulator running for ten seconds and see how that decision works out.
+
+<RerunViewer
+  src="/recordings/pid-line-following.rrd"
+  title="Same start, different damping"
+  description="Compare the first crossing with the peak that follows it."
+  caption="Simulation. Blue uses all three terms. Orange has the derivative gain set to zero. Horizontal travel represents elapsed time."
+  timePanel="expanded"
+  height={540}
+  deferLoad
+/>
+
+Pause when the orange trace first crosses zero. Look at the slope of the graph there. We’re centred and still moving sideways at a pretty good clip. Now drag ahead to where the slope finally flattens out. How far past the tape did we get?
+
+Both runs use the same starting offset, motor bias and proportional and integral gains. We’re using the lateral model from the lab, so the track is a picture of the error over time. The lab lets you change the gains and run your own comparison.
+
 ## What are we actually adding together?
 
 For a concrete example, let’s say our last three readings were 6, 4 and 2 cm to the right, spaced a tenth of a second apart. Our current error is positive 2. Our rate of change is (2 − 4) divided by 0.1, or negative 20 cm per second. We’re still on the wrong side, but we’re making pretty good time getting back!
