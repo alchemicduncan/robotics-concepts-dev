@@ -1,0 +1,115 @@
+---
+title: "How Does a Robot See?"
+description: "If I gave you a list of distances, could you tell me where the door was? There’s one other bit of information we’re going to need for each reading."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 3
+nav: "Mobile Robotics"
+labels:
+  - "Mobile Robotics/LiDAR geometry"
+tags: [lidar-scan, robotics]
+---
+
+If I gave you a list of distances, could you tell me where the door was? There’s one other bit of information we’re going to need for each reading.
+
+## What’s actually coming back from the scanner?
+
+So, maybe you’ve seen one of those little spinning pucks on a robot vacuum. Pull up a visualization of its laser scan and you can pretty much pick out the room, right down to the legs on the kitchen table. How’d we get a floor plan out of something that measures distance?
+
+For a time-of-flight sensor the basic idea is to send out light and measure how long it takes to come back. A target 3 metres away means a round trip of 6 metres. At roughly 300 million metres per second that’s about 20 nanoseconds. We’ll let the sensor electronics deal with that bit!
+
+What we get to work with is typically a sequence of ranges, the direction of the first sample and the angular increment. Sample zero might point straight ahead, or it might be way off to the side. I’d check that before spending an afternoon wondering why the hallway’s sideways.
+
+## How do we get a point out of a distance?
+
+A laser scanner gives us a range along a particular direction. Take a return 2 metres away at 30 degrees to the left. Multiply by the cosine of 30 degrees to get 1.73 metres forward and by the sine to get 1 metre left.
+
+Now imagine a post 2 metres ahead, 10 cm left of centre and only 6 cm across. A beam straight ahead misses it. So does the next one at 10 degrees. We can have perfectly accurate measurements and still drive into the post.
+
+Below we intersect each beam with the plane of a flat target. At that plane the sideways offset is the forward distance times the tangent of the angle.
+
+<MathBlock tex="(x,y)=(r\cos\theta,r\sin\theta)" caption="Forward and left components of a range reading." />
+
+## How did we lose the post again?!
+
+We’ll leave everything in the room alone and gradually reduce the angle between beams from ten degrees to two. I’d have expected the post to be pretty easy to see once we’d picked it up the first time.
+
+<RerunViewer
+  src="/recordings/lidar-scan.rrd"
+  title="Scanning a stationary target"
+  description="Compare 8.75 seconds with the final frame at 10 seconds."
+  caption="Simulation. The orange strip is 6 cm wide. Green rays hit it. The graph measures sideways miss distance at the target plane."
+  timePanel="expanded"
+  height={540}
+  deferLoad
+/>
+
+At 8.75 seconds we’re down to three degrees. One ray lands about 10.5 cm along the wall, well inside the strip running from 7 to 13 cm. At two degrees the closest rays land at about 6.98 and 13.99 cm. We’ve managed to miss it by a fraction of a millimetre on one side.
+
+The replay zooms in on the central eleven rays. Watch for the blue curve dropping below the orange 3 cm threshold. In the lab you can check the hit angles for the full scan and see just how sensitive this particular miss is to where we put the post.
+
+## Can we make an object disappear without moving it?
+
+Take two rays separated by one degree. At one metre the second ray lands about 17 mm from the first on a wall facing us. Walk another nine metres away and the gap is about 17 cm. We haven’t touched anything on the scanner.
+
+That’s why I’d want to know the size of the smallest object you’re trying to detect and how far away you’d like to see it. A statement like “accurate to a centimetre” might tell us something useful about a return we received. It says very little about whether we got one in the first place.
+
+### Spacing on a flat wall
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Forward distance (m)</th><th>Gap for one degree (cm)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>1.75</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"10.02%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>3.49</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"19.99%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>4</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>6.98</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"39.98%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>6</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>10.47</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"59.97%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>10</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>17.46</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Imagine trying to fit a 6 cm wide chair leg between each pair of samples. At four metres we can do it. Slide the chair sideways a few centimetres and it shows up again.
+
+## Beam spacing in degrees
+
+Try 3 degrees, then 2. More samples can still miss this particular target because the beam directions change. Shift the target a centimetre and try again.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="LiDAR geometry lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(1, 20, value=10, step=1, label="Beam spacing in degrees", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+angles = np.arange(-80,81)
+angles = angles[angles % k == 0]
+side = 200*np.tan(np.radians(angles))
+hits = angles[np.abs(side-10) <= 3]
+result = f"**Beams hitting the target** {hits.tolist()} degrees · **Total beams** {len(angles)}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+## Why does a straight wall look bent?
+
+A scan takes time. If our scanner completes ten revolutions a second and we’re turning at 90 degrees a second, the robot rotates nine degrees between the start and end of a scan. Plot all the points as if they came from the same pose and we’ve introduced our own distortion.
+
+I’d try collecting a scan with the robot sitting still, then repeat it while turning in place. If things only start looking odd when we move, check the timestamps. With a pose estimate for each reading we can transform those points into a common frame. You’ll often see this referred to as deskewing a scan. It’s a fairly good reason to hang onto the timing information when saving your first dataset.
+
+## Check Your Intuition
+
+<QuickCheck question={{"id": "lidar-scan", "question": "What does a gap between two beams tell us about the space between them?", "options": ["It was unsampled", "It was empty"], "correctIndex": 0, "explanation": "A narrow object can sit entirely between two measured directions."}} />
+
+## Further Reading & Resources
+
+- [Thrun, Burgard and Fox, Probabilistic Robotics](https://probabilistic-robotics.org/)
+- [Robotics Concepts resources](/resources)
