@@ -1,0 +1,101 @@
+---
+title: "How Do Robots Remember the Past?"
+description: "These two camera frames are identical. One robot needs to go left and the other needs to go right. We may have made this a little unfair."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 23
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Recurrent policies"
+tags: [recurrent-memory, robotics]
+---
+
+These two camera frames are identical. One robot needs to go left and the other needs to go right. We may have made this a little unfair.
+
+## What would you do if I took the sign down?
+
+Imagine driving up to a junction and someone’s put a detour sign a little way back down the road. You read it, carry on driving and turn left when you get there. Seems like a fairly reasonable thing to do.
+
+Now take a picture at the junction and ask a friend which way they’re supposed to turn. You can give them a higher resolution picture, let them zoom in and give them all afternoon to think about it. At some point you’re probably going to have to mention the sign.
+
+This is what folks are getting at when they talk about **partial observability**. The current observation leaves out something that matters for our decision. In this case we actually had the information at one point and promptly threw it away.
+
+## How much history do we need?
+
+A sign tells us which way to turn and disappears before the junction. If we only pass the current picture to the policy, both trips look exactly the same at decision time. On a balanced set of trips even a perfect guesser using just that picture can only average 50%.
+
+Let’s keep one number around. A left sign writes −1 and a right sign writes +1. Every blank frame multiplies that number by 0.9. After two blanks a right sign leaves us with 0.81. The policy can read the sign of that number at the junction.
+
+This is a hand-wired recurrence. A recurrent network can learn what to keep. Real sensors add noise, so we’ll add a small disturbance to the readout and measure how long that memory remains useful.
+
+## Can we just stack a few pictures together?
+
+Absolutely. Say we get ten frames a second and the sign disappears half a second before the junction. Keep the current picture and the previous five and we can still see the last frame with the sign. Slow the robot down and it might take two seconds to get there. Now we’ve lost it again.
+
+With a recurrent policy we pass along a summary instead. Each update takes the new observation and the previous summary and produces another summary. Our toy version takes a shortcut and tells it exactly which number to remember.
+
+There’s a slightly sneaky detail in the experiment. Multiplying by 0.9 over and over never changes the sign in exact arithmetic. We could let the number get awfully small and still pick the correct direction. It’s the disturbance we add when reading it back that makes the weakening signal matter.
+
+### Remembering a right turn
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Blank frames</th><th>Remaining signal (%)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>100</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>81</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"81.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>5</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>59.05</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"59.05%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>10</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>34.87</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"34.87%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>15</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>20.59</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"20.59%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>20</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>12.16</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"12.16%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>30</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>4.24</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"4.24%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+At 20 frames we’re down to about 0.12 with a noise standard deviation of 0.15. We should start seeing a fair number of mistakes, even with our very obliging hand-written memory.
+
+## Blank frames
+
+Increase the delay. Change retention to 1, then 0. Try resetting the state just before the turn. We’ll reset between trips regardless, otherwise we could accidentally carry yesterday’s directions into today’s run.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Recurrent policies lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 30, value=8, step=1, label="Blank frames", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+rng = np.random.default_rng(8)
+signs = np.tile([-1.,1.],500)
+state = signs.copy()
+for _ in range(k):
+    state *= .9
+choice = np.sign(state+rng.normal(0,.15,len(state)))
+result = f"**Memory magnitude** {abs(state[0]):.3f} · **Correct turns** {np.mean(choice==signs):.1%} · **Always left** 50%"
+mo.md(result)
+```
+
+</MarimoSection>
+
+## Why does training care about the order of the samples?
+
+Shuffle individual frames and you might pair a left-hand sign from one trip with a right-hand turn from another. We’d like to shuffle sequences while keeping the order inside each sequence intact. If we start a training window halfway down the road, we also need some way to initialize its memory.
+
+One option is to replay a short stretch before the part we’re scoring to warm up the hidden state. At the end of a trip, clear the state for that robot. With a batch of robots finishing at different times, resetting everyone’s memory because one robot parked makes for a pretty interesting bug.
+
+## Check Your Intuition
+
+<QuickCheck question={{"id": "recurrent-memory", "question": "Can adding more copies of the identical junction image recover the missing sign?", "options": ["Yes", "No"], "correctIndex": 0, "explanation": "The relevant observation came earlier. The policy needs access to that history."}} />
+
+## Further Reading & Resources
+
+- [Recurrent policies — reference material](https://arxiv.org/abs/1507.06527)
+- [Robotics Concepts resources](/resources)
