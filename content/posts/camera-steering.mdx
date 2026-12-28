@@ -1,0 +1,105 @@
+---
+title: "Can a Robot Learn From a Camera?"
+description: "You can see the line plain as day. How much of that picture does our robot actually get to work with? Let’s get away with a single row of pixels for a minute."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 22
+nav: "Embodied AI"
+labels:
+  - "Embodied AI/Convolution and steering"
+tags: [camera-steering, robotics]
+---
+
+You can see the line plain as day. How much of that picture does our robot actually get to work with? Let’s get away with a single row of pixels for a minute.
+
+## What if we only gave it one row of the picture?
+
+So, maybe you’ve looked at an end-to-end driving model and seen a camera image go in one end and a steering command pop out the other. There’s quite a bit of interesting stuff happening in the middle there. How much can we pull apart without training a great big vision model?
+
+Put the camera above a strip of dark tape. Take a horizontal slice near the bottom of the picture and shrink it to 17 brightness values. We’ll number them zero through 16 so the middle is pixel eight. Zero brightness is black and one is white.
+
+We could just look for the darkest pixel. Give that a try when half the floor’s in shadow. What we’re really interested in is whether something is dark **relative to the floor around it**.
+
+## What is the convolution looking for?
+
+We’ll draw a dark stripe a little right of centre. Slide a three-pixel filter across the row and subtract the middle brightness from the average of its neighbours. A dark pixel between two bright ones scores highly. A patch of uniform grey gives us zero.
+
+Now we have a feature we can train on. We’ll make clean examples at different offsets and fit a linear steering head to predict the normalized offset. Everything here is small enough to train in your browser.
+
+We’ve handed the model the filter. A convolutional neural network can learn filters too. Before spending time training one, let’s see what happens when a narrow shadow looks suspiciously like the marking we’re following.
+
+## Tracing the filter across three positions
+
+Take a row of five values, 1, 1, 0.2, 1 and 1. At the first interior position the neighbours average 0.6. Subtract the centre value of one and we’re at −0.4. Shift right one place and we get 1 minus 0.2, or 0.8. Another step gives us −0.4 again.
+
+We’ll keep positive responses and set the negatives to zero. Now we’ve got a single peak at the centre of the stripe. Sliding the same three weights across the image is what lets this little detector find the stripe in different places.
+
+The steering head still needs to know where that peak landed. Pixel 12 is four places right of centre on a half-width of eight, so we label the example +0.5. Pixel four gets −0.5. Give both positions equally strong peaks and our linear model adds the two contributions together.
+
+### A shadow at pixel four
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Shadow darkness (%)</th><th>Predicted steering</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.5</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"20.00%",width:"80.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>20</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.375</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"20.00%",width:"60.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>40</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.25</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"20.00%",width:"40.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>60</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0.125</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"20.00%",width:"20.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>80</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>0</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"20.00%",width:"0.00%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>100</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>-0.125</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"20.00%",background:"#d97706"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+The last bar’s the interesting one. The model’s now steering left with the tape sitting on the right. We’ve got a perfectly reasonable response from the filter and a pretty lousy driving decision.
+
+## Shadow intensity in percent
+
+<Callout type="tip" title="Try this">
+Keep the line at pixel 12 and darken pixel 4. Watch the prediction move while the actual target stays put. Add shadows to the training examples and think about whether one row contains enough information to resolve two identical stripes.
+</Callout>
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+<MarimoSection title="Convolution and steering lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 100, value=80, step=1, label="Shadow intensity in percent", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+def features(i,shadow=0):
+    pixels = np.ones(17)
+    pixels[i] = .2
+    pixels[4] = min(pixels[4],1-shadow)
+    return np.maximum(0,np.convolve(pixels,[.5,-1,.5],"valid"))
+positions = np.arange(1,16)
+X = np.array([features(i) for i in positions])
+w = np.linalg.lstsq(X,(positions-8)/8,rcond=None)[0]
+prediction = features(12,k/100)@w
+result = f"**Target** +0.50 · **Predicted steering** {prediction:+.2f} · positive turns right"
+mo.md(result)
+```
+
+</MarimoSection>
+
+## Would a bigger network fix this?
+
+Suppose I hand you two identical dark stripes and ask which one is tape. If either answer could have produced exactly the same row of pixels we’ve got an information problem. Give me a few rows above that one and I might be able to follow the curve of the tape.
+
+There’s a cost to keeping the whole picture around. A 640 by 480 RGB image at one byte per channel is 921,600 bytes. At 30 frames per second that’s about 27.6 MB every second before compression. I’d try a small crop with a few rows of context before committing to storing an hour of raw frames.
+
+## Check Your Intuition
+
+<QuickCheck question={{"id": "camera-steering", "question": "Why can a shadow change the steering command?", "options": ["The physical line moved", "The filter also responds to the shadow"], "correctIndex": 1, "explanation": "The model only receives intensities and has no separate source of lighting information."}} />
+
+## Further Reading & Resources
+
+- [Convolution and steering — reference material](https://arxiv.org/abs/1604.07316)
+- [Robotics Concepts resources](/resources)
