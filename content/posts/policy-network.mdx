@@ -1,0 +1,107 @@
+---
+title: "What Does a Policy Network Do?"
+description: "Our network gave braking a 70% chance. So why’d the robot accelerate?! Let’s look at the two bits of code between getting an output from a network and sending a command to the motors."
+date: "2026-12-26"
+author: Duncan Campbell
+order: 13
+nav: "Reinforcement Learning"
+labels:
+  - "Reinforcement Learning/Policy networks"
+tags: [policy-network, robotics]
+---
+
+Our network gave braking a 70% chance. So why’d the robot accelerate?! Let’s look at the two bits of code between getting an output from a network and sending a command to the motors.
+
+## What’s taking the place of our table?
+
+Say we’ve gotten a robot to stop nicely from a metre away. Move it back a centimetre. I’d quite like to get some mileage out of everything we learnt at the previous starting point without having to go through the whole exercise again.
+
+We can do that by sharing a handful of numbers across all the starting positions. We’ll use those numbers as weights in a function that takes our observations and produces a score for each command. Change a weight and we’ve changed the answer for a whole bunch of nearby inputs at once.
+
+There’s a trade-off here. If all we’ve got is a straight line and the relationship we’re trying to capture is curved, sharing those weights can get us into trouble. Remember that stopping distance grows with the square of speed. We’ll start simple enough to follow by hand.
+
+## How do three numbers turn into a decision?
+
+We’ll start a metre from the bay and scale our distance and speed into metres and metres per second. Each row of weights takes a weighted sum of those two inputs. Our three rows correspond to accelerate, coast and brake.
+
+At a speed of one metre per second the scores are −1, 0 and 1. They’re called logits. Exponentiating gives us roughly 0.37, 1 and 2.72. Divide each by their sum and we get probabilities of about 9%, 24% and 67%.
+
+Picking the largest every time would always brake on this input. Sampling gives the other actions a chance too. We picked the weights by hand so you can trace the arithmetic before adding training.
+
+<MathBlock tex="p_i=\frac{\exp(z_i)}{\sum_j\exp(z_j)}" caption="Normalize the action scores into probabilities." />
+
+## Following one row of weights all the way to the motor
+
+Take the row for braking. Multiply distance by −1 and speed by 2. At one metre and half a metre per second those contributions cancel out. Our other two rows also give zero. A tie across all three commands gives each one a third of the probability.
+
+Now leave the robot exactly where it is and increase the speed to one metre per second. The braking score is one, the acceleration score is minus one and the coast score hasn’t budged. Yet the chance of coasting has dropped from a third to about a quarter. How’d we manage that?!
+
+The denominator in softmax includes every score. One output can change the probability of another even if we never touch that other row. In the Python we’ll also subtract the largest score before exponentiating. It divides the top and bottom by the same number and keeps the exponential from getting out of hand.
+
+### Same distance, changing speed
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Speed (cm/s)</th><th>Brake probability (%)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>9</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"10.38%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>25</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>18.63</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"21.49%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>50</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>33.33</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"38.45%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>75</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>50.65</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"58.43%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>100</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>66.52</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"76.74%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>125</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>78.56</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"90.63%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>150</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>86.68</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+Try drawing a vertical line at the speed where braking first becomes the most likely action. A policy that always takes the largest score can switch commands quite abruptly even though the probabilities change smoothly.
+
+## Speed in cm per second
+
+Run 100 draws at a fixed speed. Change the seed, then multiply every weight by five. Do the winning action and the frequency of that action change in the same way?
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+Illustration of a feedforward network. The lab below uses a smaller model so we can inspect every weight.
+
+<ManimScene scene="neural-network" mode="loop" />
+
+<MarimoSection title="Policy networks lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 150, value=100, step=1, label="Speed in cm per second", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+obs = np.array([1.,k/100])
+weights = np.array([[1,-2],[0,0],[-1,2]])
+z = weights@obs
+p = np.exp(z-z.max())
+p /= p.sum()
+counts = np.random.default_rng(7).multinomial(100,p)
+result = f"**Accelerate, coast, brake** · probabilities {p.round(3).tolist()} · counts {counts.tolist()}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+## How much network do we need?
+
+We’re using six weights. If we slip a hidden layer with 16 units between the two inputs and three outputs we’ve got 32 weights on the way in and 48 on the way out, plus 19 biases. That’s 99 parameters, or 396 bytes of 32-bit values.
+
+What buys us something here is a nonlinear operation between those layers. Without it we could multiply the two weight matrices together ahead of time and we’d be right back to a single linear mapping with a bias. Before adding a bigger network I’d also try handing our little model speed squared as another input. We already went to the trouble of working out the physics!
+
+## Check Your Intuition
+
+<QuickCheck question={{"id": "policy-network", "question": "Does the most probable action always get sampled?", "options": ["Yes", "No"], "correctIndex": 0, "explanation": "Sampling gives each action its assigned chance on every draw."}} />
+
+## Further Reading & Resources
+
+- [OpenAI Spinning Up, Intro to Policy Optimization](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)
+- [Robotics Concepts resources](/resources)
