@@ -28,6 +28,24 @@ Now give the position estimate a 20 cm bias to the right. The local controller s
 
 We’ll model each steering correction as removing half the estimated lateral error before reaching the door. A positive estimate asks for a faster right wheel to turn left. This simplified replay skips the turn dynamics so we can isolate the localization problem.
 
+## When would you stop the replay?
+
+We’ll draw the robot twice at the doorway so you can check what would fit after each correction. The two grey lines are the frame. We’re projecting the footprint onto the opening each time, so we don’t actually have to drive into anything.
+
+<RerunViewer
+  src="/recordings/delivery-robot.rrd"
+  title="The doorway from above"
+  description="Step from correction two to correction three."
+  caption="Simulation. Blue is the estimated footprint and orange is the actual footprint. Each second advances one correction."
+  timePanel="expanded"
+  height={540}
+  deferLoad
+/>
+
+At step two there’s still 2.5 cm to spare. One more correction and the orange circle overlaps the left side by 1.25 cm. Have a look at the blue trace at the same time. According to the estimate we’ve just cut our remaining error in half.
+
+If I’d only been logging the error I could have completely missed that. The replay gives us the real position because we’re in simulation. Let’s work back through the commands and see how we got there.
+
 ## Following the first three corrections
 
 Start 10 cm right of centre. Our estimator adds 20 cm, so the controller sees 30. It asks us to take half of that out. We move 15 cm left and end up 5 cm left of centre. At this point we’d fit through the door quite nicely.
