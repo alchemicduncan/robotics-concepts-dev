@@ -28,13 +28,31 @@ We’ll try a few launch delays. For each one, predict both positions every hund
 
 For a half-second delay at equal speeds the closest approach occurs at 1.25 seconds. Both centres are 25 cm from the crossing, giving about 35 cm of separation. Checking only the instant we cross would overestimate that clearance.
 
+## When are they actually closest?
+
+Let’s slow things down to quarter speed. The robot waits half a second before starting and both vehicles travel at a metre a second once they’re moving. Before looking at the graph, pause where you think the gap is smallest.
+
+<RerunViewer
+  src="/recordings/crossing-traffic.rrd"
+  title="A half-second head start for the cart"
+  description="Compare the separation at 1.00, 1.25 and 1.50 seconds."
+  caption="Simulation. Blue is the robot and orange is the cart. The orange line on the graph marks contact at 30 cm between centres."
+  timePanel="expanded"
+  height={540}
+  deferLoad
+/>
+
+The grey line joins the two centres. Watch it rotate as the vehicles pass one another. It’s still getting shorter after the cart crosses the middle of the aisle.
+
+Try reading off just the values at one second and a second and a half. If those were the only two samples we saved, how much clearance would we think we had?
+
 ## Why check the distance before either one reaches the crossing?
 
 Pause the replay one second in. Our cart’s right in the middle of the intersection and the robot’s still 50 cm away. Another quarter second and our robot has closed half that gap. The cart’s moved 25 cm in the other direction.
 
 Put those two distances on adjacent sides of a right triangle. The distance between the centres is the square root of 25 squared plus 25 squared. Another quarter second later we’re back to 50 cm apart with the roles reversed.
 
-This is one of those cases where I’d quite like to see a plot alongside the animation. If you were only logging positions twice a second, both of the samples either side of that dip would look pretty reassuring.
+If you were only logging positions twice a second, both of the samples either side of that dip would look pretty reassuring.
 
 ### Half a second of waiting
 
