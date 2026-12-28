@@ -1,0 +1,117 @@
+---
+title: "How Do You Train a Policy Network?"
+description: "It’s easy enough to call backward(). What did we actually ask it to differentiate when our robot picked “brake”?"
+date: "2026-12-26"
+author: Duncan Campbell
+order: 14
+nav: "Reinforcement Learning"
+labels:
+  - "Reinforcement Learning/Policy gradients"
+tags: [train-a-policy, robotics]
+---
+
+It’s easy enough to call backward(). What did we actually ask it to differentiate when our robot picked “brake”?
+
+## Where exactly do the training labels come from?
+
+So, maybe you’ve trained an image classifier. You get a picture of a dog, the model says cat and you’ve got a label sitting right there telling you what it should have picked. Now we’ve got a robot that drove right through the parking bay. What was the right command three seconds ago?
+
+We could record someone driving it and copy their decisions. For this experiment I’d like to see how far we can get with just a way of scoring a parking attempt and a willingness to watch a fair bit of questionable driving.
+
+We’ll use a policy gradient method called **REINFORCE**. Heads up, we’ll work through the maths for one weight first. If you’d like to see it train, jump down to the lab and move the slider to one batch. We’ll be able to account for every digit of that first update.
+
+## How do you differentiate a coin flip?
+
+Let’s give ourselves one decision per docking attempt. The robot travels at one metre per second and needs half a metre to stop. Brake now or coast another quarter metre and then brake. We’ll start either 50 or 75 cm away and give ourselves one point for parking within 5 cm.
+
+Encode the near start as +1 and the far start as −1. Our tiny network multiplies that input by a weight and applies a sigmoid to get the probability of braking now. With a weight of zero that’s a coin flip.
+
+Here’s the useful bit. For a Bernoulli action the derivative of its log probability is the input times the action minus the probability, with the subtraction done first. Brake successfully on the near start and we get 1 times (1 − 0.5). Subtract a fixed baseline of 0.5 from the reward and the contribution becomes 0.25.
+
+REINFORCE averages those contributions and nudges the weight uphill. We differentiate the likelihood of the sampled action. The simulator can keep its decidedly unhelpful yes or no parking test. With more steps we’d replace the reward with the discounted return from each decision.
+
+<MathBlock tex="\Delta w=\alpha\,\mathbb{E}[(G-b)\nabla_w\log\pi_w(a\mid s)]" caption="Estimate the expectation by averaging sampled attempts." />
+
+## Wait, a failed attempt helps us too?
+
+Take the near start again. This time we coast. We end up 25 cm past the centre of the bay, collect zero points and subtract our baseline of half a point. That gives us −0.5. The action was zero and our probability was 0.5, so the derivative is also −0.5. Multiply them together and we get positive 0.25.
+
+That’s exactly the same contribution we got for braking successfully. We’ve managed to make braking more likely by sampling the other option and having it go poorly. Try the far start. The input changes sign and so does the desirable action. The update still points the same way.
+
+We’ve deliberately set this one up to be almost embarrassingly tidy. At initialization all four possible outcomes give the same gradient. As soon as the weight moves away from zero the contributions start to differ and the particular batch we sampled matters.
+
+### Reading a checkpoint without driving the robot
+
+<table style={{width:"100%"}}>
+<thead><tr><th>Weight</th><th>Brake probability at 50 cm (%)</th></tr></thead>
+<tbody>
+<tr><td>-2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>11.92</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"12.51%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>-1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>26.89</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"28.23%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>0</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>50</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"52.49%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>1</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>73.11</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"76.75%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>2</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>88.08</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"92.46%",background:"#3985de"}} /></span></div></td></tr>
+<tr><td>3</td><td><div style={{display:"flex", alignItems:"center", gap:"0.6rem"}}><span style={{width:"4rem",fontVariantNumeric:"tabular-nums"}}>95.26</span><span aria-hidden="true" style={{flex:1,background:"rgba(120,140,170,0.12)"}}><span style={{display:"block",height:"0.7rem",marginLeft:"0.00%",width:"100.00%",background:"#3985de"}} /></span></div></td></tr>
+</tbody>
+</table>
+
+At the far start the input is negative, so read the same chart with the sign of the weight reversed. At a weight of two we brake about 88% of the time up close and only 12% of the time further away.
+
+## Training batches
+
+Start at zero batches. Advance once and check the weight against a learning rate of 0.5 times our 0.25 contribution. Then flip the sign of the update and see what we’ve trained it to do.
+
+```marimo-config
+dependencies = ["numpy"]
+```
+
+The surface below illustrates minimizing a loss. Our sampled policy gradient will be noisier than the smooth path in this example.
+
+<ManimScene scene="gradient-descent-3d" mode="loop" />
+
+<MarimoSection title="Policy gradients lab" description="Change the slider or edit the Python and rerun the cell.">
+
+```python marimo
+import marimo as mo
+import numpy as np
+
+setting = mo.ui.slider(0, 100, value=20, step=1, label="Training batches", show_value=True)
+setting
+```
+
+```python marimo editor=true
+k = setting.value
+rng = np.random.default_rng(9)
+w = 0.
+def sigmoid(z):
+    return 1/(1+np.exp(-z))
+for _ in range(k):
+    x = rng.choice([-1,1],size=32)
+    distance = np.where(x==1,.5,.75)
+    prob = sigmoid(w*x)
+    brake = (rng.random(32)<prob).astype(float)
+    travel = .5+.25*(1-brake)
+    reward = (abs(distance-travel)<=.05).astype(float)
+    gradient = np.mean((reward-.5)*(brake-prob)*x)
+    w += .5*gradient
+result = f"**Weight** {w:.3f} · **Brake now at 50 cm** {sigmoid(w):.1%} · **At 75 cm** {sigmoid(-w):.1%}"
+mo.md(result)
+```
+
+</MarimoSection>
+
+## How would this work with a whole drive?
+
+Save the observation, action and reward every time we call the policy. Say the last three rewards were zero, zero and one. With a discount of 0.9 we’d walk backwards and get returns of one, 0.9 and 0.81. Now each decision has a number we can use in place of our single parking reward.
+
+Recompute the log probability of each saved action under the policy that generated the trip, multiply by its return minus a baseline and sum those terms. If you’re handing this to an optimizer that minimizes a loss, put a minus sign in front. After the update we’ll go collect fresh trips.
+
+One thing I’d check before paying for more training is whether we’re improving on any starts we didn’t train on. Here we’ve encoded quite a bit of the answer ourselves by choosing the sign of the input. A robot approaching from an arbitrary distance still has a fair bit to learn.
+
+## Check Your Intuition
+
+<QuickCheck question={{"id": "train-a-policy", "question": "Which quantity carries the gradient here?", "options": ["The Boolean success test", "The log probability of the chosen action"], "correctIndex": 1, "explanation": "We weight a differentiable policy score by the observed outcome."}} />
+
+## Further Reading & Resources
+
+- [OpenAI Spinning Up, Intro to Policy Optimization](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)
+- [Robotics Concepts resources](/resources)
