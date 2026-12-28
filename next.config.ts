@@ -14,7 +14,19 @@ const nextConfig: NextConfig = {
         basePath,
         images: { unoptimized: true },
       }
-    : {}),
+    : {
+        async headers() {
+          return [
+            {
+              source: "/recordings/:path*",
+              headers: [
+                { key: "Access-Control-Allow-Origin", value: "*" },
+                { key: "Access-Control-Allow-Private-Network", value: "true" },
+              ],
+            },
+          ];
+        },
+      }),
   turbopack: {
     root: path.resolve(__dirname, ".."),
     rules: {
