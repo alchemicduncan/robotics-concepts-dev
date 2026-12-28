@@ -30,6 +30,24 @@ If we drive both wheels, their average travel gives us the arc length at the cen
 
 <MathBlock tex="\Delta\theta=\frac{s_R-s_L}{b}" caption="Right travel minus left travel, divided by the axle width." />
 
+## Where did the other 10 cm go?
+
+If I told you the encoder had just measured 10 cm of travel and asked how far the robot went, I’d be curious which bit of the robot you pictured. Let’s put a dot on each end of the axle and another one where we’d put our pencil.
+
+<RerunViewer
+  src="/recordings/differential-drive.rrd"
+  title="One axle, two distances"
+  description="Pause halfway through the turn at 2.5 seconds."
+  caption="Simulation. Orange follows the right wheel. Blue follows the midpoint. Green marks the parked left wheel."
+  timePanel="expanded"
+  height={540}
+  deferLoad
+/>
+
+At 2.5 seconds the outside wheel has travelled 10 cm and the middle has travelled 5 cm. Follow that grey axle as you scrub. Both moving dots have turned through exactly the same angle. The blue one just has a much smaller circle to get around.
+
+Try working backwards from the two slopes. If you only had the encoder trace, what measurement would you need to turn it into a heading? That’s the dimension we’ll change in the Python lab.
+
 ## What happens if we run one motor backwards?
 
 Let’s back the left wheel up 10 cm and move the right one forward 10 cm. Add the distances together and we get zero. Subtract them and we get 20 cm. We’ve managed to turn through the same angle as before without moving the dot at all. This is how you can turn around in a space barely wider than the robot, assuming you haven’t bolted a great big battery box out the back.
