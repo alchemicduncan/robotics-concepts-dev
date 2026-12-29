@@ -54,6 +54,18 @@ You can also see why folks put limits on the accumulated evidence. After a thous
 
 These are the numbers we get by multiplying the odds by three each time. If all five hits came from the same reflection on a shiny surface, that last figure ought to make us a little uncomfortable.
 
+<Tabs title="What should we write into the map?">
+  <Tab label="Before the hit">
+    The beam made it across this cell. Multiply its odds of occupancy by a third. An earlier hit could still leave us uncertain about the cell after this update.
+  </Tab>
+  <Tab label="At the hit">
+    Multiply the odds by three. Starting at even odds gives us 75% occupancy. If the previous scan called the cell free, we’re only back to 50%.
+  </Tab>
+  <Tab label="Behind the hit">
+    Leave the old value alone. If we saw this area from another doorway yesterday, we’d quite like to keep that information. Setting every hidden cell back to 50% would erase it.
+  </Tab>
+</Tabs>
+
 ## Hit cell
 
 Move the hit towards the scanner. Now multiply the evidence by two to model another matching scan. Which cells stay at 50%?
@@ -89,6 +101,12 @@ mo.md(result)
 Take a 20 by 20 metre room. At 10 cm resolution we’re storing 200 rows of 200 cells. Give each one a four-byte floating point number and we’re at 160 KB. Drop to 1 cm and suddenly we’re at 16 MB for the same room.
 
 That’s just one layer. A planner may also want a copy showing how close each cell is to an obstacle, plus somewhere to record which cells it’s visited. Before buying a bigger board I’d work out the narrowest gap we actually need to represent. We may be spending a fair bit of memory drawing details the robot can’t fit through anyway.
+
+<MetricGrid title="One map layer at four bytes per cell" columns={3}>
+  <MetricCard label="10 cm cells" value="160 KB" detail="200 × 200" />
+  <MetricCard label="5 cm cells" value="640 KB" detail="400 × 400" />
+  <MetricCard label="1 cm cells" value="16 MB" detail="2,000 × 2,000" />
+</MetricGrid>
 
 ## Check Your Intuition
 

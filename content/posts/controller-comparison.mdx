@@ -52,6 +52,15 @@ Extend the deadline to 25 seconds. Now we can compare three matched successes. I
 
 Move the deadline by a second at either side of 19. With only four rooms a single outcome moves the success rate by 25 percentage points. I’d treat this as a test of the scoring code.
 
+<Compare title="What can we say after 15 seconds?">
+  <ComparePane title="All assigned rooms">
+    Each controller completes two out of four. We’ve tied on completion rate. Only one controller made contact, which is a fairly important detail to hang onto.
+  </ComparePane>
+  <ComparePane title="Rooms both finished">
+    Only room zero qualifies. The learned controller took eight seconds and the classical one took ten. We’ve got one paired observation. I’d like a few more before promising a time saving.
+  </ComparePane>
+</Compare>
+
 ## Time limit in seconds
 
 <Callout type="tip" title="Try this">
@@ -91,6 +100,12 @@ mo.md(result)
 Say we have 20 layouts, ten starting poses per layout and five sensor noise seeds. That’s a thousand trips per controller. At 30 seconds apiece we’re looking at a little over 16 hours of simulated time for the pair. Running ten times faster than real time starts looking pretty appealing.
 
 Keep those layout and seed combinations together when comparing results. I’d also hold back a few buildings entirely while tuning the controllers. Repeatedly checking the same four rooms and changing the policy until it wins is a pretty good way to build a robot that’s really good at those four rooms.
+
+<MetricGrid title="Two controllers across 20 layouts" columns={3}>
+  <MetricCard label="Per controller" value="1,000 trips" detail="10 starts × 5 seeds per layout" />
+  <MetricCard label="At real time" value="16 h 40 min" detail="30 seconds per trip" />
+  <MetricCard label="At 10× speed" value="1 h 40 min" detail="Excludes setup and logging" />
+</MetricGrid>
 
 ## Check Your Intuition
 

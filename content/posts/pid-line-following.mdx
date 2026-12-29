@@ -30,6 +30,14 @@ We’ll model steering as lateral acceleration with a small constant bias. It’
 
 <MathBlock tex="u=-K_p e-K_i\int e\,dt-K_d\dot e" caption="Positive error means we need a negative correction." />
 
+<Mermaid title="Where does the correction go?" chart={`flowchart TD
+  A[Line sensors] --> B[Estimate offset]
+  B --> C[PID update]
+  C --> D[Wheel speeds]
+  D --> E[Robot moves]
+  E --> A
+`} />
+
 ## Which robot would you put your money on?
 
 If we stopped the test the instant a robot got back to the tape, we could make a pretty good case for leaving the derivative term out altogether. Let’s keep the simulator running for ten seconds and see how that decision works out.
@@ -41,7 +49,7 @@ If we stopped the test the instant a robot got back to the tape, we could make a
   caption="Simulation. Blue uses all three terms. Orange has the derivative gain set to zero. Horizontal travel represents elapsed time."
   timePanel="expanded"
   height={540}
-  deferLoad
+  autoLoad={false}
 />
 
 Pause when the orange trace first crosses zero. Look at the slope of the graph there. We’re centred and still moving sideways at a pretty good clip. Now drag ahead to where the slope finally flattens out. How far past the tape did we get?
@@ -111,6 +119,18 @@ Say our controller asks for another 10% and we’re already at full power. The m
 One approach is to stop accumulating whenever the output is saturated and the error would push it further in that direction. Let it unwind when the sign reverses. I’d log the requested command alongside what we actually sent to the motor. Otherwise you can spend a fair bit of time tuning gains for a command the robot never received.
 
 There’s a similar gotcha with the derivative. A one-centimetre change over 10 milliseconds looks like a metre per second. Check what a stationary sensor reports before assuming the robot’s developed a rather impressive turn of speed.
+
+<Tabs title="Which signal would you log first?">
+  <Tab label="A noisy sensor">
+    I’d sit the robot on the tape and leave the motors off. If the reading bounces between 0 and 0.2 cm every 10 milliseconds, the derivative can still report 20 cm/s. Try plotting the raw samples before adjusting the gain.
+  </Tab>
+  <Tab label="A slow motor">
+    Plot requested and measured wheel speeds on the same clock. If the request changes sign three samples before the wheel responds, the controller is correcting a problem the motor hasn’t had a chance to fix yet.
+  </Tab>
+  <Tab label="A steady pull">
+    Drive the same straight twice, once in each direction. Does the robot always drift towards its own left wheel, or towards the same side of the room? I’d check wheel calibration in the first case and the slope of the floor in the second.
+  </Tab>
+</Tabs>
 
 ## Check Your Intuition
 

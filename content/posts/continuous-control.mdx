@@ -54,6 +54,16 @@ There’s a difference between finding that single best command and sampling fro
 
 Read the last row as a warning. We’ve asked for 0.8 and we’ve barely budged from 0.2. We could get a wonderfully smooth trace out of a robot that never gets anywhere.
 
+<Derivation title="Where did the command of 0.32 come from?">
+
+Call the new speed u and the change penalty k. We’re minimizing (u − 0.8)² + k(u − 0.2)². Take the derivative and divide by two to get (u − 0.8) + k(u − 0.2).
+
+Setting that to zero gives u = (0.8 + 0.2k)/(1 + k). With k equal to four we get 1.6 divided by five. That’s 0.32.
+
+We’ve worked out the best single command here. The mean of the distribution in the lab can differ from that optimum, especially near the edges of the allowed speed range.
+
+</Derivation>
+
 ## Change penalty
 
 <Callout type="tip" title="Try this">
@@ -95,11 +105,23 @@ We’ve been lucky enough to write down a score for every speed. When we’re dr
 
 A common implementation trains two critics and uses the smaller estimate when building the target to help with overly optimistic values. The actor then learns to favour valuable actions while accounting for entropy. I’d keep a plot of the actual command differences alongside the reward. That’s the thing we originally wanted to improve.
 
+<MetricGrid title="Two ways to describe motor speeds" columns={2}>
+  <MetricCard label="Discrete pairs" value="10,201 scores" detail="101 settings per wheel" />
+  <MetricCard label="Independent distributions" value="4 outputs" detail="Mean and spread per wheel" />
+</MetricGrid>
+
 ## Check Your Intuition
 
 <QuickCheck question={{"id": "continuous-control", "question": "What directly discourages a sudden command change in this example?", "options": ["Having continuous actions", "The change penalty"], "correctIndex": 1, "explanation": "A continuous range still lets the actor jump between its extremes."}} />
 
 ## Further Reading & Resources
 
-- [Soft Actor-Critic — reference material](https://arxiv.org/abs/1801.01290)
+<PaperCard
+  title="Soft Actor-Critic: Off-Policy Maximum Entropy Deep Reinforcement Learning with a Stochastic Actor"
+  authors="Tuomas Haarnoja et al."
+  year={2018}
+  url="https://arxiv.org/abs/1801.01290"
+  takeaway="Follow the entropy term through the policy objective. The command change penalty in our example is a separate design choice."
+/>
+
 - [Robotics Concepts resources](/resources)

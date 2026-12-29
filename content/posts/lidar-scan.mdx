@@ -41,7 +41,7 @@ We’ll leave everything in the room alone and gradually reduce the angle betwee
   caption="Simulation. The orange strip is 6 cm wide. Green rays hit it. The graph measures sideways miss distance at the target plane."
   timePanel="expanded"
   height={540}
-  deferLoad
+  autoLoad={false}
 />
 
 At 8.75 seconds we’re down to three degrees. One ray lands about 10.5 cm along the wall, well inside the strip running from 7 to 13 cm. At two degrees the closest rays land at about 6.98 and 13.99 cm. We’ve managed to miss it by a fraction of a millimetre on one side.
@@ -68,6 +68,16 @@ That’s why I’d want to know the size of the smallest object you’re trying 
 </table>
 
 Imagine trying to fit a 6 cm wide chair leg between each pair of samples. At four metres we can do it. Slide the chair sideways a few centimetres and it shows up again.
+
+<Derivation title="How fine a scan would catch a 6 cm post?">
+
+Centre a flat 6 cm target directly ahead, 2 metres from the scanner. Draw a triangle from the scanner to the middle and one edge. The half-angle is arctan(3/200). Double it and we’ve got about **1.72°** of angular width.
+
+With ideal, evenly spaced rays covering the whole target, a spacing smaller than that width puts at least one ray on it regardless of where the scan starts. Move the target to 4 metres and the width drops to about 0.86°.
+
+That’s just the geometry. There’s still the fairly important question of whether we get a return from the surface we hit.
+
+</Derivation>
 
 ## Beam spacing in degrees
 
@@ -104,6 +114,12 @@ mo.md(result)
 A scan takes time. If our scanner completes ten revolutions a second and we’re turning at 90 degrees a second, the robot rotates nine degrees between the start and end of a scan. Plot all the points as if they came from the same pose and we’ve introduced our own distortion.
 
 I’d try collecting a scan with the robot sitting still, then repeat it while turning in place. If things only start looking odd when we move, check the timestamps. With a pose estimate for each reading we can transform those points into a common frame. You’ll often see this referred to as deskewing a scan. It’s a fairly good reason to hang onto the timing information when saving your first dataset.
+
+<MetricGrid title="A one-degree spacing at three distances" columns={3}>
+  <MetricCard label="1 metre" value="1.75 cm" detail="Smaller than the post" />
+  <MetricCard label="4 metres" value="6.98 cm" detail="A gap can hide it" />
+  <MetricCard label="10 metres" value="17.46 cm" detail="Almost three post widths" />
+</MetricGrid>
 
 ## Check Your Intuition
 

@@ -39,7 +39,7 @@ Let’s slow things down to quarter speed. The robot waits half a second before 
   caption="Simulation. Blue is the robot and orange is the cart. The orange line on the graph marks contact at 30 cm between centres."
   timePanel="expanded"
   height={540}
-  deferLoad
+  autoLoad={false}
 />
 
 The grey line joins the two centres. Watch it rotate as the vehicles pass one another. It’s still getting shorter after the cart crosses the middle of the aisle.
@@ -70,6 +70,16 @@ If you were only logging positions twice a second, both of the samples either si
 </table>
 
 Subtract the two radii from the smallest value. Our apparently generous 35 cm has turned into just over 5 cm between the edges in this idealized example.
+
+<Derivation title="Can we find the closest approach without stepping the clock?">
+
+Let t be the number of seconds since the cart started. Once the robot starts moving, its signed distance from the crossing is 100(t − 1.5) cm. The cart’s is 100(t − 1) cm.
+
+Because the aisles meet at right angles we can add the squares. Divide out the common factor of 10,000 and we’re left with (t − 1.5)² + (t − 1)². Complete the square and that’s 2(t − 1.25)² + 0.125.
+
+The first term bottoms out at **1.25 seconds**. Multiply 0.125 by 10,000 and take the square root to recover 35.36 cm. That time falls inside the part of the run when both vehicles are moving, which is worth checking before using the answer.
+
+</Derivation>
 
 ## Cart speed in cm per second
 
@@ -109,6 +119,12 @@ mo.md(result)
 Try 20 forward speeds and 20 turn rates. Look ahead two seconds in 10 millisecond increments and we’ve got 80,000 positions to check per update. Add ten moving objects and a straightforward implementation is doing 800,000 distance checks before it’s picked a command.
 
 You could shorten the horizon, although now you might miss the crossing altogether. Another option is to discard commands the motors can’t reach in the next update. That’s useful for a second reason too. An imaginary robot that can stop instantly can get itself out of all sorts of situations our actual robot can’t. This exercise leaves out braking limits and sensing delays and should stay in the simulator.
+
+<MetricGrid title="One planning update with ten objects" columns={3}>
+  <MetricCard label="Commands" value="400" detail="20 speeds × 20 turn rates" />
+  <MetricCard label="Predicted poses" value="80,000" detail="200 samples per command" />
+  <MetricCard label="Distance checks" value="800,000" detail="Ten per pose" />
+</MetricGrid>
 
 ## Check Your Intuition
 

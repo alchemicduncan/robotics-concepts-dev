@@ -39,7 +39,7 @@ I’ve put the two runs in separate lanes so we can see both robots. They start 
   caption="Simulation. Orange drives through. Blue stops. Each half-second of replay represents one simulation tick."
   timePanel="expanded"
   height={540}
-  deferLoad
+  autoLoad={false}
 />
 
 At the next tick the orange robot is right on the far edge. It’s just managed three consecutive samples in the bay, exactly the same as the blue one. Another tick and it’s out the other side. Both got full marks if we stopped counting at three.
@@ -68,6 +68,15 @@ There’s a second little gotcha. Three samples at 20 Hz only span two intervals
 </table>
 
 Even a full second inside can be achieved by rolling through slowly. We could keep stretching the timer, although at some point it’s probably worth asking the simulator how fast we’re going.
+
+<Compare title="What would we count as a successful test?">
+  <ComparePane title="We stop recording on entry">
+    The drive-through and the parked run both score one. We can use this to check the robot can reach the bay. The log ends too early to tell us whether it stayed there.
+  </ComparePane>
+  <ComparePane title="We replay to a fixed deadline">
+    We can inspect speed and position throughout the last second. Keep the entry time too. It’ll help separate a slow successful park from a robot that made it in early and rolled back out.
+  </ComparePane>
+</Compare>
 
 ## Required dwell time in ticks
 
@@ -110,6 +119,12 @@ mo.md(result)
 I’d keep a few intentionally awful drivers around. One shoots straight through. One stops just outside. Another drives back and forth over the boundary collecting an entry bonus every time. Run them against a proposed reward before training a network for a couple of hours.
 
 Then I’d keep the evaluation separate. For example, measure final speed, distance from centre and whether the robot stayed inside for the last second of a fixed-length replay. We can change the training reward ten times and still compare all ten policies using the same yardstick. Watching the highest-scoring failure is generally a pretty entertaining way to find the next bug.
+
+<MetricGrid title="Timing the drive-through at 20 Hz" columns={3}>
+  <MetricCard label="First sample" value="0 ms" detail="Near edge" />
+  <MetricCard label="Second sample" value="50 ms" detail="Middle" />
+  <MetricCard label="Third sample" value="100 ms" detail="Far edge" />
+</MetricGrid>
 
 ## Check Your Intuition
 

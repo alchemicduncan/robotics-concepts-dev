@@ -41,7 +41,7 @@ If I told you the encoder had just measured 10 cm of travel and asked how far th
   caption="Simulation. Orange follows the right wheel. Blue follows the midpoint. Green marks the parked left wheel."
   timePanel="expanded"
   height={540}
-  deferLoad
+  autoLoad={false}
 />
 
 At 2.5 seconds the outside wheel has travelled 10 cm and the middle has travelled 5 cm. Follow that grey axle as you scrub. Both moving dots have turned through exactly the same angle. The blue one just has a much smaller circle to get around.
@@ -69,6 +69,16 @@ We can work this backwards too. Say we’d like that dot to follow a circle of r
 </table>
 
 We’re holding the right wheel at 20 cm here. Follow the numbers down until the wheels match. Keep increasing the left side and the direction of the turn flips, even though both wheels are still going forward.
+
+<Derivation title="How would you actually command a 90° turn?">
+
+Let’s say we’d like the centre of the axle to travel 30 cm while we turn left through a quarter circle. The wheel spacing is still 40 cm. We already know two things about the wheel distances. Their average has to be 30 cm and their difference has to be 40 times π/2, or about 62.83 cm.
+
+Split that difference evenly around the average. The right wheel travels 61.42 cm and the left wheel travels **−1.42 cm**. That minus sign’s worth checking before you send a pair of speeds off to a motor controller that only accepts positive values.
+
+If you’d rather keep both wheels going forward, try increasing the distance the centre travels to 40 cm. Same turn, same robot, quite a different set of wheel commands.
+
+</Derivation>
 
 ## Axle width in cm
 
@@ -104,6 +114,12 @@ mo.md(result)
 Mark a spot on each tyre and roll the robot forward ten revolutions. Divide the distance by ten. That gives us a fairly cheap way to check the effective circumference under load. If one tyre travels a millimetre further per turn, a hundred turns gives us a 10 cm difference. On our little 40 cm axle that’s a quarter radian of heading error.
 
 Now try a full turn in place and compare where the arrow ends up with where it started. A robot that drives straight but consistently comes up short on turns would have me looking at the effective wheel spacing. If it’s fine on tile and all over the place on carpet, I’d be a bit suspicious of our lovely assumption about rolling without slipping.
+
+<MetricGrid title="A quarter turn around a 60 cm radius" columns={3}>
+  <MetricCard label="Inside wheel" value="62.8 cm" detail="40 cm radius" />
+  <MetricCard label="Centre" value="94.2 cm" detail="60 cm radius" />
+  <MetricCard label="Outside wheel" value="125.7 cm" detail="80 cm radius" />
+</MetricGrid>
 
 ## Check Your Intuition
 

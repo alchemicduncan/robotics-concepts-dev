@@ -54,6 +54,18 @@ There’s another dial here that’s awfully easy to mix up with the discount. O
 
 We’re collecting exactly one point on each of these visits and moving halfway towards it. The diminishing change comes entirely from the update rule. The parking hasn’t improved one bit.
 
+<Tabs title="Read the table after one successful attempt">
+  <Tab label="Braking in the bay">
+    The reward is one and the episode ends. Starting from zero with a learning rate of 0.5, we write 0.5 into the braking cell.
+  </Tab>
+  <Tab label="Coasting on approach">
+    The first time through, we updated this cell before we knew braking would pay off. It’s still zero. On our next visit, the target is 0.9 times 0.5. Half a step towards it gives 0.225.
+  </Tab>
+  <Tab label="Braking on approach">
+    This ends the episode too early. There’s no reward and no next row to borrow value from. If this cell started at zero, it stays there.
+  </Tab>
+</Tabs>
+
 ## Exploration percent
 
 Set exploration to zero, then try 20%. Compare what the robot learns with how many times it actually parks while exploring. Change the seed if you want a different sequence of attempts.
@@ -97,6 +109,12 @@ mo.md(result)
 Give ourselves 100 distance bins, 50 speeds and three actions. That’s 15,000 numbers. At four bytes apiece we’re looking at 60 KB. Add eight range sensors with ten buckets each and we’ve multiplied the table by a hundred million. Now we’re looking at 6 TB.
 
 Even if someone happens to have that sort of storage kicking around, how many runs will we need to visit those cells? This is where I start getting interested in a model that can learn something at 51 cm and apply it at 50 cm too.
+
+<MetricGrid title="What does one more sensor cost us?" columns={3}>
+  <MetricCard label="Base table" value="60 KB" detail="100 distances × 50 speeds × 3 actions" />
+  <MetricCard label="One sensor" value="600 KB" detail="Ten range buckets" />
+  <MetricCard label="Eight sensors" value="6 TB" detail="Ten buckets per sensor" />
+</MetricGrid>
 
 ## Check Your Intuition
 

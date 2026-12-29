@@ -28,6 +28,14 @@ Let’s keep one number around. A left sign writes −1 and a right sign writes 
 
 This is a hand-wired recurrence. A recurrent network can learn what to keep. Real sensors add noise, so we’ll add a small disturbance to the readout and measure how long that memory remains useful.
 
+<Mermaid title="Carrying the direction through a blank frame" chart={`flowchart TD
+  A[Previous memory] --> B[Recurrent update]
+  C[Current frame] --> B
+  B --> D[New memory]
+  D --> E[Steering decision]
+  D -. Next frame .-> A
+`} />
+
 ## Can we just stack a few pictures together?
 
 Absolutely. Say we get ten frames a second and the sign disappears half a second before the junction. Keep the current picture and the previous five and we can still see the last frame with the sign. Slow the robot down and it might take two seconds to get there. Now we’ve lost it again.
@@ -52,6 +60,16 @@ There’s a slightly sneaky detail in the experiment. Multiplying by 0.9 over an
 </table>
 
 At 20 frames we’re down to about 0.12 with a noise standard deviation of 0.15. We should start seeing a fair number of mistakes, even with our very obliging hand-written memory.
+
+<Derivation title="How many frames before we lose half the signal?">
+
+We keep 90% of the previous value on every blank frame. After n frames we have 0.9 to the power n. Set that equal to 0.5 and take logs on both sides.
+
+Divide log(0.5) by log(0.9) and we get about **6.58 frames**. That’s roughly two thirds of a second at ten frames a second. At 30 frames a second it’s only about 0.22 seconds.
+
+If you trained with one camera rate and deployed at another, check what your decay factor means in seconds. The same weight can give you a much shorter memory on a faster camera.
+
+</Derivation>
 
 ## Blank frames
 
@@ -97,5 +115,12 @@ One option is to replay a short stretch before the part we’re scoring to warm 
 
 ## Further Reading & Resources
 
-- [Recurrent policies — reference material](https://arxiv.org/abs/1507.06527)
+<PaperCard
+  title="Deep Recurrent Q-Learning for Partially Observable MDPs"
+  authors="Matthew Hausknecht and Peter Stone"
+  year={2015}
+  url="https://arxiv.org/abs/1507.06527"
+  takeaway="Compare the recurrent agent’s access to history with the single number we kept from the sign."
+/>
+
 - [Robotics Concepts resources](/resources)

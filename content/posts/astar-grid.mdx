@@ -30,6 +30,14 @@ Here our goal is eight columns away on the same row. If the opening is two rows 
 
 <MathBlock tex="f(n)=g(n)+h(n)" caption="Rank a cell by cost so far plus estimated remaining cost." />
 
+<Mermaid title="How the search chooses a square" chart={`flowchart TD
+  A[Take lowest priority score] --> B{At goal?}
+  B -->|Yes| C[Return cost]
+  B -->|No| D[Find legal neighbours]
+  D --> E[Queue by cost plus estimate]
+  E --> A
+`} />
+
 ## What does that priority queue actually do?
 
 Suppose we’ve just left the start. Moving right costs us one and leaves seven columns to go. Moving down also costs one but leaves eight columns and one row. Dijkstra sees a tie. A* gives those options priorities of eight and ten respectively. Smaller comes out first.
@@ -104,6 +112,15 @@ mo.vstack([mo.md(result),mo.md("Stars mark visited cells. The wall is marked wit
 We’ve been wandering around the maze as a dot. Try drawing a circle the width of your robot around every point on the route. Chances are a few of those circles go through a wall.
 
 A convenient way of handling a circular robot is to grow the obstacles by its radius first. Then we can search for a dot again. A 40 cm wide robot needs at least 20 cm between its centre and the wall, even before we make an allowance for localization error. I’d check that gap before trying to squeeze any more performance out of the priority queue.
+
+<Compare title="Can we keep the same estimate when we change the moves?">
+  <ComparePane title="Four directions">
+    We’re three columns and two rows away. With unit steps along the grid, five moves is the best we could possibly do. The Manhattan distance is a useful lower bound.
+  </ComparePane>
+  <ComparePane title="Eight directions">
+    Allow a diagonal for the cost of one move. Two diagonals and one horizontal move now get us there in three. Our old guess of five is too high. Try the larger of the two remaining coordinate differences instead.
+  </ComparePane>
+</Compare>
 
 ## Check Your Intuition
 

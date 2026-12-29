@@ -28,6 +28,14 @@ Suppose we recognize the original door after four legs. Our estimated finish is 
 
 For a single coordinate with a fixed start and finish, splitting the correction evenly minimizes the sum of squared changes. Each leg loses 10 cm of eastward displacement. The halfway pose moves 20 cm, along with any features we placed from it.
 
+<Mermaid title="Where the second observation comes in" chart={`flowchart TD
+  A[Starting door] --> B[First turn]
+  B --> C[Second turn]
+  C --> D[Third turn]
+  D --> E[Door seen again]
+  E -. Same landmark .-> A
+`} />
+
 ## Wait, are we moving the building?
 
 We’ve parked the robot. Everything you’re about to see move is a position we’ve already written down. I’m stretching the correction over six seconds so we can follow what happens to each of those old measurements.
@@ -39,7 +47,7 @@ We’ve parked the robot. Everything you’re about to see move is a position we
   caption="Simulation. Orange is the original path in the map. Blue is the revised path. The orange graph measures how far the halfway pose has shifted."
   timePanel="expanded"
   height={540}
-  deferLoad
+  autoLoad={false}
 />
 
 At five seconds we’ve applied half the correction. The two ends are still 20 cm apart and we’ve shifted the halfway pose by 10 cm. By the end the gap is gone and that pose has moved 20 cm. Imagine we’d marked a fire extinguisher on the wall using that pose. Where should we draw it now?
@@ -67,6 +75,16 @@ Now suppose we know one of those legs crossed a slippery patch. Dividing each sq
 </table>
 
 We’re treating the doorway match as certain in this example. In practice the match can have its own uncertainty. Giving it a cost too means we can leave a bit of disagreement where the ends meet.
+
+<Derivation title="What if we know which stretch was slippery?">
+
+Give three legs a variance of 1 cm² each and the slippery leg a variance of 9 cm². We’ll still insist the four corrections add up to 40 cm. This time we divide each squared correction by its variance before adding the costs.
+
+At the minimum, moving a tiny bit of correction from one leg to another can’t save us anything. The slopes have to match. Since each slope is twice the correction divided by the variance, the corrections are proportional to the variances.
+
+We’ve got 12 shares in total. The slippery leg gets 9 of them, or **30 cm**. Each remaining leg gets about 3.33 cm. That’s a very different map from the one we get by spreading the error evenly.
+
+</Derivation>
 
 ## Drift in cm
 

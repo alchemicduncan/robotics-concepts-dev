@@ -54,6 +54,15 @@ One caveat here. Reweighting an action we actually saw can’t conjure up the re
 
 See how little happens on the last couple of rows? Now flip the advantage in the lab. If we made an unhelpful action twice as likely we’d very much like to keep hearing about it.
 
+<Tabs title="What does a ratio of 1.5 do?">
+  <Tab label="Advantage +2">
+    Our sampled action did better than expected. The unbounded score is 3. The clipped score is 2.4. Taking the smaller one removes the extra incentive to make it even more likely.
+  </Tab>
+  <Tab label="Advantage −2">
+    We’ve made an unhelpful action more likely. The two scores are −3 and −2.4. Taking the smaller one keeps the full penalty. Pull the probability back towards 20% and the objective improves.
+  </Tab>
+</Tabs>
+
 ## New probability in percent
 
 Try 16%, 20% and 24%, then go outside that range. Look for where each objective flattens out. This is one sample’s contribution, so other samples can still move the probability.
@@ -90,11 +99,24 @@ I’d start by logging how many ratios fall outside the clipping interval each p
 
 Time the simulator separately from the updates too. If collecting a batch takes ten minutes and an extra pass takes a second, it’s worth experimenting with reuse. If the GPU is already spending most of its time training, I’d want to see what those extra passes are buying us.
 
+<MetricGrid title="Clipping around a 20% starting probability" columns={3}>
+  <MetricCard label="Lower edge" value="16%" detail="Ratio of 0.8" />
+  <MetricCard label="Old policy" value="20%" detail="Ratio of 1" />
+  <MetricCard label="Upper edge" value="24%" detail="Ratio of 1.2" />
+</MetricGrid>
+
 ## Check Your Intuition
 
 <QuickCheck question={{"id": "ppo-clipping", "question": "Does clipping guarantee the new probability stays below 24%?", "options": ["Yes", "No"], "correctIndex": 0, "explanation": "The clipped surrogate changes the incentive. It never directly clamps the network output."}} />
 
 ## Further Reading & Resources
 
-- [Proximal Policy Optimization — reference material](https://arxiv.org/abs/1707.06347)
+<PaperCard
+  title="Proximal Policy Optimization Algorithms"
+  authors="John Schulman et al."
+  year={2017}
+  url="https://arxiv.org/abs/1707.06347"
+  takeaway="Look at the minimum in the clipped objective and try the negative advantage case from the lab."
+/>
+
 - [Robotics Concepts resources](/resources)

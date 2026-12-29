@@ -54,6 +54,15 @@ Now swap those 32 inputs for a little 84 by 84 colour image. At four bytes per c
 
 This one scales beautifully in the least helpful direction. Double the robots and we know exactly what happens to the buffer. The speedup’s a little less predictable.
 
+<Compare title="Where would you spend the next hour optimizing?">
+  <ComparePane title="Speed up inference tenfold">
+    Our 20 ms inference call drops to 2 ms. With the same 80 ms of physics we’re at 82 ms per batch, saving 18 ms.
+  </ComparePane>
+  <ComparePane title="Double simulation speed">
+    Physics drops from 80 to 40 ms. Keep inference at 20 ms and the whole batch takes 60 ms. The smaller speedup saves us more than twice as much time.
+  </ComparePane>
+</Compare>
+
 ## Number of robots
 
 <Callout type="tip" title="Try this">
@@ -97,6 +106,12 @@ mo.md(result)
 I’d time physics, policy inference, moving observations around and the training update separately. Suppose simulation takes 80 milliseconds and inference takes 20. Make inference ten times faster and the whole batch still takes 82 milliseconds. We’ve spent money on a tenfold improvement in one piece and barely gotten a 1.22 times speedup overall.
 
 One other thing I’d keep fixed is the number of transitions when comparing learning curves. A thousand updates with 1,000 environments is a rather different amount of experience from a thousand updates with ten. I’d plot success against both elapsed time and total steps before deciding which machine to rent.
+
+<MetricGrid title="Observation memory for 256,000 transitions" columns={3}>
+  <MetricCard label="32 floats" value="31.25 MiB" detail="Per batch" />
+  <MetricCard label="RGB bytes" value="5.05 GiB" detail="84 × 84 pixels" />
+  <MetricCard label="RGB floats" value="20.19 GiB" detail="Four bytes per channel" />
+</MetricGrid>
 
 ## Check Your Intuition
 

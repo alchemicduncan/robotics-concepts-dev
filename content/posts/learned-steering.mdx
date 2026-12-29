@@ -28,6 +28,16 @@ To keep training cheap we’ll score just the next action. Each simulated observ
 
 We’ll sample a command and adjust the three rows of weights with the policy gradient. Subtracting the probability vector from a one-hot copy of the choice gives us the log probability gradient with respect to the scores. The outer product carries it back to each input weight.
 
+<Mermaid title="How a turn earns its score" chart={`flowchart TD
+  A[Bearing] --> B[Policy]
+  C[Range flags] --> B
+  B --> D[Wheel pair]
+  D --> E[Bearing improvement]
+  D --> F[Proximity penalty]
+  E --> G[Reward]
+  F --> G
+`} />
+
 ## Scoring the options before we train
 
 Say our scaled bearing is +1. We’ll estimate that turning left removes 0.7 of that error, leaving 0.3. The immediate improvement is 0.7. Driving straight buys us nothing and turning right increases the error by 0.7.
@@ -99,6 +109,18 @@ mo.md(result)
 We’d have to carry the robot’s new position into the next decision. Turn right for a bit, drive past the box and suddenly we can turn left again. The first action can look pretty terrible in isolation and still be part of a good route.
 
 I’d save the two wheel commands, integrate them over a fixed time interval and recompute both the bearing and the sensor readings. Keep going until we reach the bay, collide or hit a time limit. Now the policy can get credit for what happens several turns later. We’ve also given ourselves a substantially more expensive training problem, which is why I’d get the three-action version working first.
+
+<Tabs title="What does the policy actually see?">
+  <Tab label="Box at 29 cm">
+    The left proximity flag is on. A left turn earns 0.7 for improving the bearing and loses two points for turning towards the box.
+  </Tab>
+  <Tab label="Box at 31 cm">
+    The flag switches off. The very same command now earns 0.7. Move the box just two centimetres and we’ve changed the reward by two whole points.
+  </Tab>
+  <Tab label="Box at 2 cm">
+    The observation is identical to the one at 29 cm. If we want different behaviour this close, we’ll need to give the policy more information. Try feeding it the measured range.
+  </Tab>
+</Tabs>
 
 ## Check Your Intuition
 

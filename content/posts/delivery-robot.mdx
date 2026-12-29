@@ -28,6 +28,16 @@ Now give the position estimate a 20 cm bias to the right. The local controller s
 
 We’ll model each steering correction as removing half the estimated lateral error before reaching the door. A positive estimate asks for a faster right wheel to turn left. This simplified replay skips the turn dynamics so we can isolate the localization problem.
 
+<Mermaid title="Which position is the controller using?" chart={`flowchart TD
+  A[Map] --> B[Waypoint]
+  B --> C[Controller]
+  D[Estimated pose] --> C
+  C --> E[Wheel commands]
+  E --> F[Motion]
+  F --> G[Sensors]
+  G --> D
+`} />
+
 ## When would you stop the replay?
 
 We’ll draw the robot twice at the doorway so you can check what would fit after each correction. The two grey lines are the frame. We’re projecting the footprint onto the opening each time, so we don’t actually have to drive into anything.
@@ -39,7 +49,7 @@ We’ll draw the robot twice at the doorway so you can check what would fit afte
   caption="Simulation. Blue is the estimated footprint and orange is the actual footprint. Each second advances one correction."
   timePanel="expanded"
   height={540}
-  deferLoad
+  autoLoad={false}
 />
 
 At step two there’s still 2.5 cm to spare. One more correction and the orange circle overlaps the left side by 1.25 cm. Have a look at the blue trace at the same time. According to the estimate we’ve just cut our remaining error in half.
@@ -108,6 +118,18 @@ mo.md(result)
 I’d save the map version, start pose, planned waypoints and the time each sensor sample was taken. Then I’d record which sample each command used. If you’re moving a metre a second, a reading that’s 200 milliseconds old already puts you 20 cm down the track from where you took it.
 
 Try replaying the same trip with the bias removed. Then put it back and halve the controller gain. One fixes the destination of the corrections and the other changes how quickly we get there. Being able to repeat the same bad run is worth quite a bit when you’re trying to tell those two things apart.
+
+<Tabs title="Which fix would you try?">
+  <Tab label="Halve the gain">
+    Each update now takes out a quarter of the reported error. The first move is only 7.5 cm left. Keep going and we still settle 20 cm left of centre. We’ve delayed the problem.
+  </Tab>
+  <Tab label="Remove the bias">
+    Leave the original gain alone. With a true offset of 10 cm our first three corrections bring us to 5, 2.5 and 1.25 cm right of centre. Now the estimate and the actual position agree.
+  </Tab>
+  <Tab label="Widen the door">
+    Give us a 90 cm opening and we’ve got 25 cm either side when centred. Our biased controller gets through with 5 cm to spare. A successful delivery just hid a localization bug!
+  </Tab>
+</Tabs>
 
 ## Check Your Intuition
 

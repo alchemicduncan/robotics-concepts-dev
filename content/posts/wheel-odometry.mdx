@@ -28,6 +28,13 @@ Let’s lose 10% of the first 2 metre straight to slip on both wheels. Our encod
 
 That’s odometry in a nutshell. We keep adding small movements in the direction we think we’re facing. In a real turn even a small difference in slip between wheels can also throw off that direction.
 
+<Mermaid title="Two ways of following the same drive" chart={`flowchart TD
+  A[Wheel counts] --> B[Estimated pose]
+  C[Simulated motion] --> D[Actual pose]
+  B --> E[Position error]
+  D --> E
+`} />
+
 ## Which side of the square did we slip on?
 
 Have a look at the last frame first. If all I gave you was a robot sitting 20 cm left of its starting point, would you have guessed the problem happened right at the beginning?
@@ -39,7 +46,7 @@ Have a look at the last frame first. If all I gave you was a robot sitting 20 cm
   caption="Simulation. Blue shows wheel odometry. Orange shows simulated ground truth. The graph is the distance between them."
   timePanel="expanded"
   height={540}
-  deferLoad
+  autoLoad={false}
 />
 
 Back up to two seconds. The encoder has counted 200 cm and the chassis has moved 180. Now watch the graph through the next three sides. It stays flat. The difference is still there even when one trail’s drawn right over the other along the same stretch of floor.
@@ -108,6 +115,15 @@ An interesting thing happens if both wheels spin together on a slippery patch. O
 Now suppose there’s a wall in front of us. We started 3 metres away and the range sensor says we’re still 1.2 metres away. Assuming we drove straight towards that same wall, that gives us an independent estimate of 1.8 metres. We finally have a measurement that can call our wheel estimate into question.
 
 If you’re putting together a log, keep both the raw counts and those range readings with timestamps. Once you’ve saved only the final position it gets considerably harder to work out which bit went wrong.
+
+<Compare title="Two faults that can give us a bad finish">
+  <ComparePane title="Both wheels slip together">
+    We lose 20 cm on a straight. The heading can be spot on the whole time. Check how much closer we got to a fixed wall against how far the encoders say we drove.
+  </ComparePane>
+  <ComparePane title="One wheel slips">
+    Lose just 2 cm on the left relative to the right across a 40 cm axle and we’ve picked up 0.05 radians of heading error. Drive another 4 metres like that and we’re almost 20 cm off to the side.
+  </ComparePane>
+</Compare>
 
 ## Check Your Intuition
 

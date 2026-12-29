@@ -30,6 +30,16 @@ Let’s update both using the same prediction error. With a target of four and a
 
 <MathBlock tex="\delta=r+\gamma V(s\prime)-V(s)" caption="The one-step prediction error." />
 
+<Mermaid title="Who learns from the prediction error?" chart={`flowchart TD
+  A[Observation] --> B[Actor]
+  A --> C[Critic]
+  B --> D[Action]
+  D --> E[Return]
+  E --> F[Prediction error]
+  C --> F
+  F --> G[Update actor and critic]
+`} />
+
 ## How do we update it halfway down the hallway?
 
 Imagine we’re expecting five points from here. The robot drives forward, earns one point and ends up somewhere the critic thinks is worth six. With a discount of 0.9 our new target is one plus 5.4, or 6.4. That’s a pleasant surprise of 1.4 points.
@@ -52,6 +62,16 @@ We’ll use that surprise as an estimate of the advantage of our sampled action.
 </table>
 
 If you only looked at a log of the reward you’d miss the sign change entirely. I’d save the prediction from before we trained on this particular sample.
+
+<Derivation title="How much did that one sample change the policy?">
+
+Start the brake logit at zero. The sigmoid gives us a probability of 0.5. We sampled brake, so the derivative of its log probability with respect to the logit is 1 − 0.5.
+
+Multiply by our prediction error of −2 and our actor learning rate of 0.1. The logit moves to −0.1. Pass that back through the sigmoid and the probability is now about **47.5%**.
+
+The critic used a different learning rate and moved from six points to 5.5. Those two updates share the same surprise, although they’re working in completely different units.
+
+</Derivation>
 
 ## Predicted return
 
