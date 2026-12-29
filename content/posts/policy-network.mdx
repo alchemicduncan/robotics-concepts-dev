@@ -55,6 +55,16 @@ The denominator in softmax includes every score. One output can change the proba
 
 Try drawing a vertical line at the speed where braking first becomes the most likely action. A policy that always takes the largest score can switch commands quite abruptly even though the probabilities change smoothly.
 
+<Derivation title="Why does subtracting the largest score work?">
+
+Add 1,000 to every score. The ranking hasn’t changed, but now we’re about to ask NumPy to exponentiate 1,001. That’s more than a standard 64-bit float can hold.
+
+For each score z, exp(z − m) is exp(z) divided by exp(m). We’re dividing every term in the numerator and denominator by exactly the same amount. It cancels when we normalize.
+
+Pick the largest score for m. Our scores become −2, −1 and 0, so the biggest exponential we actually compute is one. We get the same probabilities without needing to represent exp(1,001).
+
+</Derivation>
+
 ## Speed in cm per second
 
 Run 100 draws at a fixed speed. Change the seed, then multiply every weight by five. Do the winning action and the frequency of that action change in the same way?
@@ -96,6 +106,12 @@ mo.md(result)
 We’re using six weights. If we slip a hidden layer with 16 units between the two inputs and three outputs we’ve got 32 weights on the way in and 48 on the way out, plus 19 biases. That’s 99 parameters, or 396 bytes of 32-bit values.
 
 What buys us something here is a nonlinear operation between those layers. Without it we could multiply the two weight matrices together ahead of time and we’d be right back to a single linear mapping with a bias. Before adding a bigger network I’d also try handing our little model speed squared as another input. We already went to the trouble of working out the physics!
+
+<MetricGrid title="Where the parameters go in a hidden layer model" columns={3}>
+  <MetricCard label="Inputs to hidden" value="32 weights" detail="2 × 16" />
+  <MetricCard label="Hidden to outputs" value="48 weights" detail="16 × 3" />
+  <MetricCard label="Biases" value="19 values" detail="16 hidden and 3 output" />
+</MetricGrid>
 
 ## Check Your Intuition
 

@@ -30,6 +30,14 @@ Our policy is a rule for choosing an action given an observation. The simulator 
 
 <MathBlock tex="a_t=\pi(d_t,v_t)" caption="The policy maps distance and speed to an action." />
 
+<Mermaid title="One pass through the docking loop" chart={`flowchart TD
+  A[Distance and speed] --> B[Policy]
+  B --> C[Motor command]
+  C --> D[Simulator]
+  D --> E[Reward]
+  D --> A
+`} />
+
 ## Walking through one call to the simulator
 
 Start at 100 cm with a speed of 60 cm per second. We need 36 cm to stop, so there’s room to coast. Our rule is happy with the current speed. Over the next 50 milliseconds we travel 3 cm and the simulator hands back 97 cm and 60 cm per second.
@@ -53,6 +61,16 @@ Keep taking those 3 cm steps. Eventually we’re at 37 cm. One more coast and we
 </table>
 
 At 120 cm per second we’ve already lost this particular game before our first decision. I’d keep an eye on how often we start an episode in a state from which the robot has no chance of succeeding.
+
+<Derivation title="How early should we check the brakes?">
+
+At 60 cm/s we need 36 cm to stop. We also travel 3 cm in the 50 milliseconds between decisions. If we’re 37 cm away and choose to coast, we already know we’ll have too little room at the next check.
+
+For this particular choice between coasting and braking, compare the distance left with **stopping distance plus one step of coasting**. At 37 cm we’d brake a centimetre early and finish inside the bay.
+
+Try updating the condition in the lab. If you also allow acceleration during that step, work out the new speed before calculating how much braking distance you’ll need.
+
+</Derivation>
 
 ## Speed in cm per second
 

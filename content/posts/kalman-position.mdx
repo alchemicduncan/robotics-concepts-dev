@@ -54,6 +54,16 @@ Try the same thing at 0.8. The wheel contribution is down to 4 cm and the sensor
 
 Look at the last two rows. If we keep turning the dial towards the better sensor we actually start making things worse again. There was still some useful information in the wheels.
 
+<Derivation title="Where did that 0.8 actually come from?">
+
+Let’s call the fraction we take from the sensor **K**. That leaves **1 − K** for the wheel estimate. With independent errors, our combined variance is 400(1 − K)² + 100K².
+
+Expand the brackets and we get 400 − 800K + 500K². The slope is −800 + 1,000K. Set that to zero and we land at **K = 0.8**. The positive coefficient on K² tells us we found the bottom of the curve.
+
+Try replacing both variances with 400. The minimum moves to 0.5. Splitting the difference was a pretty good idea after all, provided we had a reason to trust both sensors equally.
+
+</Derivation>
+
 ## Sensor uncertainty in cm
 
 Leave both readings alone. Set the slider to 20 to get the simple average, then see what it takes to pull the answer back towards 200.
@@ -88,6 +98,12 @@ mo.md(result)
 We’ve just ended up at 184 cm with a variance of 80. Now drive another 50 cm. If that movement adds independent uncertainty with a standard deviation of 6 cm, our new prediction is 234 cm and our variance is 80 plus 36, or 116.
 
 Say the next measurement is 230 cm with the same variance of 100 as before. The gain is now 116 divided by 216, about 0.54. We move back a little over 2 cm. Same sensor, same robot, different weight. That’s one of the bits I quite like about this approach. We’ve let the uncertainty travel along with the position.
+
+<MetricGrid title="A single correction at the default settings" columns={3}>
+  <MetricCard label="Wheel estimate" value="200 cm" detail="20 cm uncertainty" />
+  <MetricCard label="Range estimate" value="180 cm" detail="10 cm uncertainty" />
+  <MetricCard label="Combined" value="184 cm" detail="8.94 cm uncertainty" />
+</MetricGrid>
 
 ## Check Your Intuition
 

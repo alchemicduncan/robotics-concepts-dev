@@ -28,6 +28,14 @@ There’s a catch. If all our examples are within a centimetre of the line, lots
 
 Start 8 cm away. Without recovery data the nearby hidden units have barely been trained. Add a demonstration at 8 cm with a correction of −4 cm. The next input will be about 4 cm, so we’d better have a decent example there too.
 
+<Mermaid title="Collecting examples where the clone struggles" chart={`flowchart TD
+  A[Drive in simulation] --> B[Save observations]
+  B --> C[Ask for expert corrections]
+  C --> D[Add labelled examples]
+  D --> E[Refit the policy]
+  E --> A
+`} />
+
 ## What does one of those hidden units do?
 
 Imagine putting a little bell-shaped curve over each centimetre mark on a ruler. The unit centred at 8 cm has a response of one when the robot is at 8 cm. Move a centimetre away and it drops to about 0.61. Move three away and we’re down around 0.011.
@@ -98,11 +106,27 @@ Let the clone drive in simulation and pause it at a few spots where it gets itse
 
 That’s the basic idea behind dataset aggregation, often shortened to DAgger. What I like about it is we’re letting the current policy show us where we’re short on examples. I’d still keep a separate set of recovery starts for evaluation. Otherwise it’s pretty easy to get very good at getting back onto the line from exactly 8 cm away.
 
+<Compare title="You’ve got another minute to collect demonstrations">
+  <ComparePane title="Drive a clean lap">
+    We get plenty of examples close to zero error. That’s useful for fine steering, although we’re still guessing what to do when we start 8 cm off the line.
+  </ComparePane>
+  <ComparePane title="Practise a recovery">
+    Start at 8 cm, steer back to 4, then 2, then 1. Keep the intermediate examples. A model that can do the first correction still needs to handle where that correction leaves it.
+  </ComparePane>
+</Compare>
+
 ## Check Your Intuition
 
 <QuickCheck question={{"id": "behavior-cloning", "question": "Why do small steering mistakes compound?", "options": ["The labels change after training", "The policy visits unfamiliar offsets"], "correctIndex": 0, "explanation": "Earlier commands change which observations the clone has to handle next."}} />
 
 ## Further Reading & Resources
 
-- [Behaviour cloning — reference material](https://proceedings.mlr.press/v15/ross11a.html)
+<PaperCard
+  title="A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning"
+  authors="Stephane Ross, Geoffrey Gordon and Drew Bagnell"
+  year={2011}
+  url="https://proceedings.mlr.press/v15/ross11a.html"
+  takeaway="Look at who visits the states and who supplies the labels in DAgger. Those jobs can go to different drivers."
+/>
+
 - [Robotics Concepts resources](/resources)

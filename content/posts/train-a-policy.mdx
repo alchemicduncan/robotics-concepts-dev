@@ -32,6 +32,16 @@ REINFORCE averages those contributions and nudges the weight uphill. We differen
 
 <MathBlock tex="\Delta w=\alpha\,\mathbb{E}[(G-b)\nabla_w\log\pi_w(a\mid s)]" caption="Estimate the expectation by averaging sampled attempts." />
 
+<Mermaid title="One batch of parking attempts" chart={`flowchart TD
+  A[Policy] --> B[Sample a command]
+  B --> C[Simulate a stop]
+  C --> D[Reward minus baseline]
+  B --> E[Log probability gradient]
+  E --> F[Weight update]
+  D --> F
+  F --> A
+`} />
+
 ## Wait, a failed attempt helps us too?
 
 Take the near start again. This time we coast. We end up 25 cm past the centre of the bay, collect zero points and subtract our baseline of half a point. That gives us −0.5. The action was zero and our probability was 0.5, so the derivative is also −0.5. Multiply them together and we get positive 0.25.
@@ -55,6 +65,16 @@ We’ve deliberately set this one up to be almost embarrassingly tidy. At initia
 </table>
 
 At the far start the input is negative, so read the same chart with the sign of the weight reversed. At a weight of two we brake about 88% of the time up close and only 12% of the time further away.
+
+<Derivation title="How does the derivative turn into action minus probability?">
+
+Let p be the probability of braking. If we brake, our log probability is log(p). If we coast, it’s log(1 − p). With a sigmoid, the derivative of p with respect to the weight is p(1 − p) times the input x.
+
+For braking we divide that derivative by p and get (1 − p)x. For coasting we divide by 1 − p and pick up a minus sign, giving −px.
+
+Encode braking as one and coasting as zero and both lines become **(action − p)x**. That’s the little bit of backpropagation we’re doing by hand in the training loop.
+
+</Derivation>
 
 ## Training batches
 

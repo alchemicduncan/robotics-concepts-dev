@@ -52,6 +52,18 @@ The steering head still needs to know where that peak landed. Pixel 12 is four p
 
 The last bar’s the interesting one. The model’s now steering left with the tape sitting on the right. We’ve got a perfectly reasonable response from the filter and a pretty lousy driving decision.
 
+<Tabs title="Which picture should we give the model?">
+  <Tab label="One row">
+    Put two identical dark stripes at pixels four and twelve. Our filter responds equally to both. The steering contributions cancel, and we end up heading down the middle.
+  </Tab>
+  <Tab label="A few rows">
+    Trace both stripes a little further up the image. If one ends abruptly and the other follows a curve, the model finally has some evidence it can use to distinguish them.
+  </Tab>
+  <Tab label="A short clip">
+    As the camera moves, watch whether a dark patch travels with the robot. A shadow cast by the chassis could do that. We’ll have to keep the frames in order to make use of the clue.
+  </Tab>
+</Tabs>
+
 ## Shadow intensity in percent
 
 <Callout type="tip" title="Try this">
@@ -95,11 +107,24 @@ Suppose I hand you two identical dark stripes and ask which one is tape. If eith
 
 There’s a cost to keeping the whole picture around. A 640 by 480 RGB image at one byte per channel is 921,600 bytes. At 30 frames per second that’s about 27.6 MB every second before compression. I’d try a small crop with a few rows of context before committing to storing an hour of raw frames.
 
+<MetricGrid title="Uncompressed 640 × 480 RGB at 30 fps" columns={3}>
+  <MetricCard label="One frame" value="921.6 KB" detail="Three bytes per pixel" />
+  <MetricCard label="One second" value="27.65 MB" detail="30 frames" />
+  <MetricCard label="One hour" value="99.53 GB" detail="108,000 frames" />
+</MetricGrid>
+
 ## Check Your Intuition
 
 <QuickCheck question={{"id": "camera-steering", "question": "Why can a shadow change the steering command?", "options": ["The physical line moved", "The filter also responds to the shadow"], "correctIndex": 1, "explanation": "The model only receives intensities and has no separate source of lighting information."}} />
 
 ## Further Reading & Resources
 
-- [Convolution and steering — reference material](https://arxiv.org/abs/1604.07316)
+<PaperCard
+  title="End to End Learning for Self-Driving Cars"
+  authors="Mariusz Bojarski et al."
+  year={2016}
+  url="https://arxiv.org/abs/1604.07316"
+  takeaway="Compare the learned image features in the paper with the three filter weights we supplied by hand."
+/>
+
 - [Robotics Concepts resources](/resources)

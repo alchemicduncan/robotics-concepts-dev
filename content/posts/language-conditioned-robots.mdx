@@ -28,6 +28,14 @@ Imagine a shortcut that always turns left for blue and right for red. It gets bo
 
 We’ll give our toy policies the detected positions directly so we can test the scoring code without downloading a model. These are scripted decisions. To evaluate a trained model, replace them with recorded first turns from matched runs and also report whether each run actually finished at the requested box.
 
+<Mermaid title="Which inputs can change the action?" chart={`flowchart TD
+  A[Camera image] --> B[Visual features]
+  C[Instruction] --> D[Token embeddings]
+  B --> E[Joint model]
+  D --> E
+  E --> F[Action prediction]
+`} />
+
 ## Following an instruction through the model
 
 Imagine freezing the first camera frame. A vision encoder turns patches of that image into vectors. A tokenizer breaks the instruction into pieces and we look up vectors for those too. In one possible architecture we put those sequences together and let attention mix information between them.
@@ -94,11 +102,30 @@ Save the image, exact wording, starting pose, first action and final stopping po
 
 Once the basic swap works, try moving both boxes to the same side at different distances. Now a left or right answer can’t tell us which one the robot picked. That’s a nice example of an evaluation we’ve just outgrown. We’ll need the full trajectory or at least the final distance to each box to answer the question we started with.
 
+<Tabs title="Which part of the demo are we testing?">
+  <Tab label="Change the words">
+    Keep a copy of the first camera frame. Ask for blue, then red. If the first turn changes we’ve learnt the words can influence the action. A colour-to-turn lookup table could still pass.
+  </Tab>
+  <Tab label="Swap the boxes">
+    Keep asking for blue. Move the blue box to the other side and see if the first turn follows it. Now the lookup table’s in trouble.
+  </Tab>
+  <Tab label="Move both to the left">
+    Both requests can produce the same correct first turn. Measure the final distance to each box. We’ve just found a case where the first action can’t answer our question.
+  </Tab>
+</Tabs>
+
 ## Check Your Intuition
 
 <QuickCheck question={{"id": "language-conditioned-robots", "question": "What isolates the effect of the words?", "options": ["Changing the instruction on the same image", "Moving the boxes and changing the words together"], "correctIndex": 1, "explanation": "Holding the image fixed removes a competing explanation for the changed action."}} />
 
 ## Further Reading & Resources
 
-- [Vision-language-action models — reference material](https://arxiv.org/abs/2307.15818)
+<PaperCard
+  title="RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control"
+  authors="Anthony Brohan et al."
+  year={2023}
+  url="https://arxiv.org/abs/2307.15818"
+  takeaway="Look at how the authors represent robot actions as tokens, then compare that with our three steering choices."
+/>
+
 - [Robotics Concepts resources](/resources)

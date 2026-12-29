@@ -28,6 +28,15 @@ Instead of tuning for one perfect motor we’ll fit a single command across gain
 
 Every value here is simulated. For a hardware comparison we’d need independent distance measurements paired with commands and a separate set of trials for evaluation. Temperature, load and floor surface could all change the relationship. One constant gain can only take us so far.
 
+<Mermaid title="Where to draw the line between fitting and testing" chart={`flowchart TD
+  A[Measured runs] --> B[Training floors]
+  A --> C[Held-out floor]
+  B --> D[Choose gain range]
+  D --> E[Fit command]
+  E --> F[Measure miss]
+  C --> F
+`} />
+
 ## Why don’t we divide by the average gain?
 
 Our gains run from 0.6 to 1.0. The average is 0.8, so sending a command of 125 cm sounds pretty reasonable. At one end we get 75 cm and at the other we get 125 cm. On average we’re bang on.
@@ -51,6 +60,16 @@ Write down the squared difference between gain times command and our target for 
 </table>
 
 At a gain of one the original command was perfect. We’ve given up over 22 cm there to improve the average across our chosen training range. You’d want a pretty good reason to believe that range.
+
+<Derivation title="Why does the denominator contain the squared gains?">
+
+Let c be the command, g the measured gain and d the distance we wanted. For one floor the squared miss is (gc − d)². Differentiate with respect to c and we get 2g(gc − d).
+
+Add up those slopes and set the total to zero. Collect the terms containing c on one side and we get c times the sum of g² equal to d times the sum of g.
+
+That extra factor of g comes from how sensitive the distance is to a command on that particular floor. It’s why dividing by the average gain gave us a slightly different answer.
+
+</Derivation>
 
 ## Test motor gain in percent
 
@@ -97,5 +116,12 @@ Then I’d split by conditions. Keep an entire floor surface or payload out of t
 
 ## Further Reading & Resources
 
-- [Domain randomization — reference material](https://arxiv.org/abs/1703.06907)
+<PaperCard
+  title="Domain Randomization for Transferring Deep Neural Networks from Simulation to the Real World"
+  authors="Josh Tobin et al."
+  year={2017}
+  url="https://arxiv.org/abs/1703.06907"
+  takeaway="The paper varies visual properties in simulation. Our experiment applies the same idea to motor response."
+/>
+
 - [Robotics Concepts resources](/resources)
