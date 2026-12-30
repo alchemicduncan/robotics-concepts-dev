@@ -35,11 +35,13 @@ export function getResources() {
 /**
  * Builds the site's top navigation (flat, minimal):
  * - Blog
+ * - Glossary
  * - Resources
  */
 export function getSiteNavLinks(): NavLinkItem[] {
   return [
     { href: "/blog", label: "Blog" },
+    { href: "/glossary", label: "Glossary" },
     { href: "/resources", label: "Resources" },
   ];
 }

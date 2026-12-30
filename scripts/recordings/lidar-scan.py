@@ -14,7 +14,7 @@ rr.save(output / (name + ".rrd"), default_blueprint=bp.Blueprint(
     bp.Horizontal(bp.Spatial2DView(origin="/scene", name="Front of the target at 2 m"),
                   bp.TimeSeriesView(origin="/data", name="Nearest beam to centre (cm)")),
     bp.BlueprintPanel(state="collapsed"), bp.SelectionPanel(state="collapsed"),
-    bp.TimePanel(state="expanded", timeline="replay", playback_speed=1),
+    bp.TimePanel(state="expanded", timeline="replay", loop_mode="all", playback_speed=1),
 ))
 
 

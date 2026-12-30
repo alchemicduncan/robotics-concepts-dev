@@ -14,7 +14,7 @@ rr.save(output / (name + ".rrd"), default_blueprint=bp.Blueprint(
     bp.Horizontal(bp.Spatial2DView(origin="/scene", name="Revising four stored poses"),
                   bp.TimeSeriesView(origin="/data", name="Remaining mismatch (cm)")),
     bp.BlueprintPanel(state="collapsed"), bp.SelectionPanel(state="collapsed"),
-    bp.TimePanel(state="expanded", timeline="replay", playback_speed=1),
+    bp.TimePanel(state="expanded", timeline="replay", loop_mode="all", playback_speed=1),
 ))
 
 

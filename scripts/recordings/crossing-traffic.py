@@ -14,7 +14,7 @@ rr.save(output / (name + ".rrd"), default_blueprint=bp.Blueprint(
     bp.Horizontal(bp.Spatial2DView(origin="/scene", name="Overhead crossing"),
                   bp.TimeSeriesView(origin="/data", name="Centre separation (cm)")),
     bp.BlueprintPanel(state="collapsed"), bp.SelectionPanel(state="collapsed"),
-    bp.TimePanel(state="expanded", timeline="replay", playback_speed=0.25),
+    bp.TimePanel(state="expanded", timeline="replay", loop_mode="all", playback_speed=0.25),
 ))
 
 
