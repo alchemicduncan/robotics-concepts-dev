@@ -32,8 +32,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const navLinks = getSiteNavLinks();
   const subjects = getSubjects();
+  const navLinks = getSiteNavLinks(subjects);
 
   return (
     <html
