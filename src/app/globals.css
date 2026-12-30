@@ -14,3 +14,29 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
+
+/* Keep the shared menu compact until all six robotics links fit on one line. */
+@media (40rem <= width < 64rem) {
+  nav[aria-label="Primary"] > ul,
+  nav[aria-label="Primary"] > .w-px {
+    display: none;
+  }
+
+  button[aria-controls="mobile-nav-menu"] {
+    display: inline-flex;
+  }
+
+  #mobile-nav-menu,
+  header > div:has(+ #mobile-nav-menu) {
+    display: block;
+  }
+
+  header > div:has(+ #mobile-nav-menu) {
+    top: 4rem;
+  }
+}
+
+#mobile-nav-menu {
+  max-height: calc(100dvh - 4rem);
+  overflow-y: auto;
+}

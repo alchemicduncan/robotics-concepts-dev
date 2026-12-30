@@ -32,15 +32,17 @@ export function getResources() {
   return loadResources(RESOURCES_FILE);
 }
 
-/**
- * Builds the site's top navigation (flat, minimal):
- * - Blog
- * - Glossary
- * - Resources
- */
-export function getSiteNavLinks(): NavLinkItem[] {
+// Keep the subject links in curriculum order, even when the index is alphabetical.
+const curriculum = ["mobile-robotics", "reinforcement-learning", "embodied-ai"];
+
+export function getSiteNavLinks(subjects = getSubjects()): NavLinkItem[] {
+  const links: NavLinkItem[] = [{ href: "/blog", label: "Blog" }];
+  for (const slug of curriculum) {
+    const subject = subjects.find((item) => item.slug === slug && item.inNav);
+    if (subject) links.push({ href: subject.href, label: subject.name });
+  }
   return [
-    { href: "/blog", label: "Blog" },
+    ...links,
     { href: "/glossary", label: "Glossary" },
     { href: "/resources", label: "Resources" },
   ];
